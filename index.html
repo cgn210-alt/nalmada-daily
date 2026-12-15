@@ -8,7 +8,7 @@
 <meta property="og:description" content="오늘의 일일통독 · 생명의 삶 · 퐁당">
 <meta property="og:type" content="website">
 <!-- 카카오톡 미리보기는 전체 주소만 인식합니다. -->
-<meta property="og:image" content="https://cgn210-alt.github.io/nalmada-daily/og-image-v4.png">
+<meta property="og:image" content="https://cgn210-alt.github.io/nalmada-daily/og-image-v5.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -419,7 +419,7 @@ async function checkToken(token){
 const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || (x.h && x.h !== '오늘의 통독'));
 // 내용이 있는 날짜만 data/YYYYMMDD.json 으로 한 번에 저장(커밋 1개)
 // 날짜별 공유 페이지(…/20261221/): 카톡이 읽을 미리보기 정보(썸네일·제목)만 담고, 열면 그날 화면으로 넘어간다
-const OG_IMAGE = 'og-image-v4.png';
+const OG_IMAGE = 'og-image-v5.png';
 function sharePage(p){
   const base = siteBase(), code = ymd(p.date), x = parseDate(p.date), n = DAYS[(x.getDay()+6)%7];
   const title = `날마다 · ${x.getMonth()+1}월 ${x.getDate()}일 ${n}${n==='주일'?'':'요일'}`;
