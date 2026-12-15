@@ -8,7 +8,7 @@
 <meta property="og:description" content="오늘의 일일통독 · 생명의 삶 · 퐁당">
 <meta property="og:type" content="website">
 <!-- 카카오톡 미리보기는 전체 주소만 인식합니다. -->
-<meta property="og:image" content="https://cgn210-alt.github.io/nalmada-daily/og-image-v3.png">
+<meta property="og:image" content="https://cgn210-alt.github.io/nalmada-daily/og-image-v4.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -147,7 +147,7 @@ details.day .in{padding:4px 18px 18px;border-top:1px solid var(--line)}
 .itm-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .itm-h b{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:650}
 .itm-h b i{font-style:normal;width:22px;height:22px;border-radius:7px;background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;font-weight:700}
-.itm .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.itm .grid{display:grid;grid-template-columns:1fr 1.6fr;gap:12px}
 .itm .grid .wide{grid-column:1 / -1}
 .lnk{border:0;background:none;color:var(--mute);cursor:pointer;font-size:12.5px;padding:4px 6px;border-radius:6px}
 .lnk:hover{color:#D93036;background:#FFF1F1}
@@ -217,7 +217,7 @@ function ytId(u){
   } catch(e){}
   return null;
 }
-// 하루 = 콘텐츠 항목 목록. 항목: k 주황 제목, sr 작은 제목(선택), h 제목, url 링크
+// 하루 = 콘텐츠 항목 목록. 항목: k 콘텐츠명, h 제목, url 링크 (sr 작은 제목은 예전 자료에만 남아 있고 화면에는 쓰지 않음)
 const item = (k='', h='', sr='', url='') => ({k, sr, h, url});
 const defaultItems = () => [
   item('일일통독 · CGN과 함께', '오늘의 통독'),
@@ -326,7 +326,7 @@ function card({k, sr, h, url, thumb, cls='', go=''}){
 }
 function itemCard(x){
   const yt = ytId(x.url);
-  return card({ k: x.k, sr: x.sr, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url: x.url,
+  return card({ k: x.k, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url: x.url,
     thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : null });
 }
 function heroHtml(date){
@@ -392,12 +392,37 @@ async function checkToken(token){
 }
 const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || (x.h && x.h !== '오늘의 통독'));
 // 내용이 있는 날짜만 data/YYYYMMDD.json 으로 한 번에 저장(커밋 1개)
+// 날짜별 공유 페이지(…/20261221/): 카톡이 읽을 미리보기 정보(썸네일·제목)만 담고, 열면 그날 화면으로 넘어간다
+const OG_IMAGE = 'og-image-v4.png';
+function sharePage(p){
+  const base = siteBase(), code = ymd(p.date), x = parseDate(p.date), n = DAYS[(x.getDay()+6)%7];
+  const title = `날마다 · ${x.getMonth()+1}월 ${x.getDate()}일 ${n}${n==='주일'?'':'요일'}`;
+  const desc = normDay(p.d).items.map(it => it.h || it.k).filter(Boolean).join(' · ') || '오늘의 복음 콘텐츠';
+  const go = `${base}?d=${code}`;
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(base + code + '/')}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(base + OG_IMAGE)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="refresh" content="0; url=${esc(go)}">
+<script>location.replace(${JSON.stringify(go)})<\/script>
+</head><body><a href="${esc(go)}">${esc(title)}</a></body></html>
+`;
+}
 async function publishWeek(){
   const files = [];
   for (let i = 0; i < 7; i++) {
     if (isBlank(week.days[i])) continue;
     const p = dayPayload(week, i);
     files.push({path:`data/${ymd(p.date)}.json`, mode:'100644', type:'blob', content: JSON.stringify(p) + '\n'});
+    files.push({path:`${ymd(p.date)}/index.html`, mode:'100644', type:'blob', content: sharePage(p)});
   }
   if (!files.length) throw new Error('저장할 내용이 없습니다.');
   const ref = await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
@@ -451,13 +476,13 @@ function itemsHtml(i){
   return week.days[i].items.map((x, j) => `<div class="itm">
       <div class="itm-h"><b><i>${j+1}</i>콘텐츠 항목</b><button class="lnk" data-del="${i}:${j}">삭제</button></div>
       <div class="grid">
-        ${field('주황 제목', i, j, 'k', '예: 퐁당 · 복음에 빠지다')}${field('작은 제목 <small>(선택)</small>', i, j, 'sr', '예: 하늘빛향기_49편')}
-        ${field('제목', i, j, 'h', '', true)}${field('링크', i, j, 'url', 'https://...', true)}
+        ${field('콘텐츠명', i, j, 'k', '예: 퐁당 · 복음에 빠지다')}${field('제목', i, j, 'h')}
+        ${field('링크', i, j, 'url', 'https://...', true)}
       </div>
     </div>`).join('') + `<button class="add" data-add="${i}">+ 항목 추가</button>`;
 }
 function dayLabel(i){ const dt = addDays(parseDate(week.start), i); return `${dt.getMonth()+1}/${dt.getDate()} (${DAYS[i]})`; }
-const dayLink = i => siteBase() + '?d=' + ymd(fmt(addDays(parseDate(week.start), i)));
+const dayLink = i => siteBase() + ymd(fmt(addDays(parseDate(week.start), i))) + '/';
 function renderPreview(){
   $('#pvlbl').textContent = `미리보기 · ${dayLabel(sel)}`;
   renderDay($('#pv'), dayPayload(week, sel));
