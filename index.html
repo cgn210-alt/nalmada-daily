@@ -64,6 +64,10 @@ details.day .in{padding:0 16px 12px}
 .lrow{display:grid;grid-template-columns:90px 1fr auto auto;gap:6px;align-items:center;margin-bottom:6px;font-size:13px}
 .lrow input{width:100%;padding:7px 8px;border:1px solid #ddd;border-radius:8px;font-size:12px;color:var(--sub);background:#fafafa}
 .lrow .btn{padding:7px 10px}
+.itm{border:1px solid var(--line);border-radius:10px;padding:10px 12px 4px;margin:10px 0}
+.itm-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}
+.itm-h b{color:var(--accent)}
+.lnk{border:0;background:none;color:var(--sub);cursor:pointer;font-size:12px;text-decoration:underline}
 .note{font-size:12px;color:var(--sub);margin-top:6px}
 .pv{position:sticky;top:24px;align-self:start}
 .pv .lbl{font-size:12px;color:var(--sub);margin-bottom:6px}
@@ -106,7 +110,40 @@ function ytId(u){
   } catch(e){}
   return null;
 }
-const blankDay = () => ({ b:'', l:'', lt:'', s:'', t:'', f:'' });
+// 하루 = 콘텐츠 항목 목록. 항목: k 주황 제목, sr 작은 제목(선택), h 제목, url 링크
+const item = (k='', h='', sr='', url='') => ({k, sr, h, url});
+const defaultItems = () => [
+  item('일일통독 · CGN과 함께', '오늘의 통독'),
+  item('생명의 삶 · 영적 회복'),
+  item('퐁당 · 복음에 빠지다'),
+];
+const blankDay = () => ({ items: defaultItems() });
+// 예전 형식(b,l,lt,s,t,f)으로 저장된 날을 항목 목록으로 바꾼다
+function normDay(d){
+  if (!d) return blankDay();
+  if (Array.isArray(d.items)) return { items: d.items.map(x => ({...item(), ...x})) };
+  return { items: [
+    item('일일통독 · CGN과 함께', '오늘의 통독', '', d.b || ''),
+    item('생명의 삶 · 영적 회복', d.lt || '', '', d.l || ''),
+    item('퐁당 · 복음에 빠지다', d.t || '', d.s || '', d.f || ''),
+  ]};
+}
+// 붙여 넣은 주소의 추적용 뒤붙이를 지우고, 유튜브 주소는 youtu.be 형태로 줄인다
+const TRACK = /^(utm_\w+|si|fbclid|gclid|igshid|feature|pp|ab_channel|ref_src)$/i;
+function cleanUrl(u){
+  const raw = String(u || '').trim();
+  let x; try { x = new URL(raw); } catch(e){ return raw; }
+  if (!/^https?:$/.test(x.protocol)) return raw;
+  const id = ytId(raw);
+  if (id && !x.pathname.startsWith('/playlist')) {
+    const t = x.searchParams.get('t') || x.searchParams.get('start');
+    return 'https://youtu.be/' + id + (t ? '?t=' + t : '');
+  }
+  [...x.searchParams.keys()].forEach(k => { if (TRACK.test(k)) x.searchParams.delete(k); });
+  let out = x.toString();
+  if (!x.search) out = out.replace(/\?$/, '');
+  return out;
+}
 const blankWeek = start => ({ v:1, start, sup:DEFAULT_SUPPORT, days:Array.from({length:7}, blankDay) });
 
 /* ---------- 링크용 인코딩 ---------- */
@@ -154,7 +191,7 @@ async function verifyCode(str){
 }
 
 // 하루치 링크에 담는 내용: 날짜, 후원 링크, 그날의 콘텐츠
-const dayPayload = (w, i) => ({ v:2, date: fmt(addDays(parseDate(w.start), i)), sup: w.sup, d: w.days[i] });
+const dayPayload = (w, i) => ({ v:3, date: fmt(addDays(parseDate(w.start), i)), sup: w.sup, d: w.days[i] });
 
 /* ---------- 사용자 화면 (하루 단위) ---------- */
 function rangeText(w){
@@ -173,14 +210,17 @@ function card({k, sr, h, url, thumb, cls='', go='바로 가기'}){
   return u ? `<a class="card ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`
            : `<div class="card empty ${cls}">${inner}</div>`;
 }
+function itemCard(x){
+  const yt = ytId(x.url);
+  return card({ k: x.k, sr: x.sr, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url: x.url,
+    thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : null, go: yt ? '영상 보기' : '바로 가기' });
+}
 function renderDay(root, p){
-  const d = p.d || blankDay(), yt = ytId(d.l);
+  const d = normDay(p.d);
   root.innerHTML = `<div class="v">
     <div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다</div><div class="v-range">${esc(dateText(p.date))}</div></div>
     <div class="v-body">
-      ${card({k:'일일통독 · CGN과 함께', h:'오늘의 통독', url:d.b})}
-      ${card({k:'생명의 삶 · 영적 회복', h:d.lt || '생명의 삶', url:d.l, thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : null, go:'영상 보기'})}
-      ${card({k:'퐁당 · 복음에 빠지다', sr:d.s, h:d.t || '퐁당 콘텐츠', url:d.f})}
+      ${d.items.map(itemCard).join('')}
       ${card({k:'후원신청', h:'함께! 미디어선교', url:p.sup, cls:'support', go:'후원 신청하기'})}
     </div>
     <div class="v-foot">CGN · 온 세상을 위한 복음의 통로</div>
@@ -227,7 +267,7 @@ async function checkToken(token){
   const r = await gh(`/repos/${REPO}`);
   if (!r.permissions || !r.permissions.push) throw new Error('이 토큰으로는 저장소에 쓸 수 없습니다.');
 }
-const isBlank = d => !Object.values(d).some(Boolean);
+const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || (x.h && x.h !== '오늘의 통독'));
 // 내용이 있는 날짜만 data/YYYYMMDD.json 으로 한 번에 저장(커밋 1개)
 async function publishWeek(){
   const files = [];
@@ -253,7 +293,7 @@ async function fillFromSite(w){
   for (let i = 0; i < 7; i++) {
     try {
       const p = await fetchDay(fmt(addDays(parseDate(w.start), i)));
-      if (p && p.d) { w.days[i] = {...blankDay(), ...p.d}; if (p.sup) w.sup = p.sup; }
+      if (p && p.d) { w.days[i] = normDay(p.d); if (p.sup) w.sup = p.sup; }
     } catch(e){}
   }
 }
@@ -262,7 +302,7 @@ async function fillFromSite(w){
 let week, sel = 0;
 function hasLocal(start){ return !!store.get(LS+'w:'+start); }
 function loadWeek(start){
-  try { const raw = store.get(LS+'w:'+start); if (raw) return JSON.parse(raw); } catch(e){}
+  try { const raw = store.get(LS+'w:'+start); if (raw) { const w = JSON.parse(raw); w.days = w.days.map(normDay); return w; } } catch(e){}
   const w = blankWeek(start);
   const sup = store.get(LS+'sup'); if (sup) w.sup = sup;
   return w;
@@ -278,11 +318,17 @@ function saveWeek(){
   store.set(LS+'sup', week.sup);
   store.set(LS+'last', week.start);
 }
-function field(label, i, k, ph=''){
-  const v = week.days[i][k], isUrl = ['b','l','f'].includes(k);
-  return `<div class="row"><label>${label}</label><input data-i="${i}" data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}"${isUrl?' inputmode="url"':''} class="${isUrl && v && !safeUrl(v) ? 'bad':''}"></div>`;
+function field(label, i, j, k, ph=''){
+  const v = week.days[i].items[j][k], isUrl = k === 'url';
+  return `<div class="row"><label>${label}</label><input data-i="${i}" data-j="${j}" data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}"${isUrl?' inputmode="url"':''} class="${k==='k'?'kin ':''}${isUrl && v && !safeUrl(v) ? 'bad':''}"></div>`;
 }
-function dayFilled(d){ return [d.b,d.l,d.f].filter(Boolean).length; }
+const filledText = d => `${d.items.filter(x => x.url).length}/${d.items.length} 입력`;
+function itemsHtml(i){
+  return week.days[i].items.map((x, j) => `<div class="itm">
+      <div class="itm-h"><b>항목 ${j+1}</b><button class="lnk" data-del="${i}:${j}">삭제</button></div>
+      ${field('주황 제목', i, j, 'k', '예: 퐁당 · 복음에 빠지다')}${field('작은 제목 (선택)', i, j, 'sr', '예: 하늘빛향기_49편')}${field('제목', i, j, 'h')}${field('링크', i, j, 'url', 'https://...')}
+    </div>`).join('') + `<button class="btn" data-add="${i}">+ 항목 추가</button>`;
+}
 function dayLabel(i){ const dt = addDays(parseDate(week.start), i); return `${dt.getMonth()+1}/${dt.getDate()} (${DAYS[i]})`; }
 const dayLink = i => siteBase() + '?d=' + ymd(fmt(addDays(parseDate(week.start), i)));
 function renderPreview(){
@@ -304,17 +350,15 @@ function renderEditor(){
       <p class="desc">월요일부터 주일까지 일주일 분량을 미리 입력하고 "사이트에 저장"을 누르면, 요일마다 날짜만 들어간 짧은 링크로 그날 내용을 볼 수 있습니다. 매일 그날의 링크를 보내면 됩니다.</p>
       <div class="box"><h2>이번 주 설정</h2>
         <div class="row"><label>주 시작일(월요일)</label><input type="date" id="start" value="${week.start}"></div>
-        <div class="row"><label>후원신청 링크</label><input id="sup" value="${esc(week.sup)}" class="${week.sup && !safeUrl(week.sup)?'bad':''}"></div>
       </div>
       ${DAYS.map((n,i)=>{ const d = week.days[i]; return `
       <details class="day" data-i="${i}" ${i===sel?'open':''}>
-        <summary>${dayLabel(i)} <small>${dayFilled(d)}/3 입력</small></summary>
-        <div class="in">
-          <div class="grp">일일통독</div>${field('링크', i, 'b', 'https://fnd.my/...')}
-          <div class="grp">생명의 삶</div>${field('유튜브 링크', i, 'l', 'https://youtu.be/...')}${field('제목 (선택)', i, 'lt')}
-          <div class="grp">퐁당</div>${field('시리즈·회차', i, 's', '예: 하늘빛향기_49편')}${field('제목', i, 't')}${field('링크', i, 'f', 'https://fnd.my/...')}
-        </div>
+        <summary>${dayLabel(i)} <small>${filledText(d)}</small></summary>
+        <div class="in">${itemsHtml(i)}</div>
       </details>`; }).join('')}
+      <div class="box"><h2>후원신청 <small style="font-weight:400;color:var(--sub)">· 모든 날 맨 아래에 고정</small></h2>
+        <div class="row"><label>후원신청 링크</label><input id="sup" value="${esc(week.sup)}" class="${week.sup && !safeUrl(week.sup)?'bad':''}"></div>
+      </div>
       <div class="box"><h2>사이트에 저장</h2>
         <div id="ghbox">${ghBox()}</div>
         <div class="btns" style="margin-top:8px"><button class="btn pri" id="pub" ${ghToken?'':'disabled'}>사이트에 저장</button></div>
@@ -347,14 +391,20 @@ function bindGh(){
   if (r) r.onclick = e => { e.preventDefault(); ghToken = null; store.set(LS+'gh', ''); $('#ghbox').innerHTML = ghBox(); $('#pub').disabled = true; bindGh(); };
 }
 function bindEditor(){
-  document.querySelectorAll('input[data-i]').forEach(inp => {
+  document.querySelectorAll('input[data-j]').forEach(inp => {
     inp.oninput = () => {
-      const i = +inp.dataset.i, k = inp.dataset.k;
-      week.days[i][k] = inp.value.trim();
-      if (['b','l','f'].includes(k)) inp.classList.toggle('bad', !!inp.value.trim() && !safeUrl(inp.value));
-      inp.closest('details').querySelector('summary small').textContent = dayFilled(week.days[i]) + '/3 입력';
+      const i = +inp.dataset.i, j = +inp.dataset.j, k = inp.dataset.k;
+      week.days[i].items[j][k] = inp.value.trim();
+      if (k === 'url') inp.classList.toggle('bad', !!inp.value.trim() && !safeUrl(inp.value));
+      inp.closest('details').querySelector('summary small').textContent = filledText(week.days[i]);
       saveWeek(); sel = i; renderPreview(); setDirty(true);
     };
+    // 링크 칸: 입력을 마치면(붙여 넣기 포함) 주소를 짧게 정리한다
+    if (inp.dataset.k === 'url') {
+      const tidy = () => { const c = cleanUrl(inp.value); if (c !== inp.value.trim()) { inp.value = c; inp.oninput(); } };
+      inp.onchange = tidy;
+      inp.onpaste = () => setTimeout(tidy, 0);
+    }
     inp.onfocus = () => { const i = +inp.dataset.i; if (sel !== i){ sel = i; renderPreview(); } };
   });
   document.querySelectorAll('details.day').forEach(dt => dt.ontoggle = () => {
@@ -367,6 +417,16 @@ function bindEditor(){
     if (mon !== e.target.value) alert(`월요일 기준으로 맞춰 ${mon}(월)부터의 주로 설정합니다.`);
     sel = 0; openWeek(mon);
   };
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.add; week.days[i].items.push(item()); sel = i; saveWeek(); setDirty(true); renderEditor();
+    const ins = document.querySelectorAll(`details[data-i="${i}"] .kin`); ins[ins.length-1]?.focus();
+  });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const [i, j] = b.dataset.del.split(':').map(Number), x = week.days[i].items[j];
+    if ((x.url || x.h) && !confirm(`${dayLabel(i)} 항목 ${j+1}을 삭제할까요?`)) return;
+    week.days[i].items.splice(j, 1); sel = i; saveWeek(); setDirty(true); renderEditor();
+  });
+  $('#sup').onchange = e => { const c = cleanUrl(e.target.value); if (c !== e.target.value) { e.target.value = c; e.target.oninput(e); } };
   $('#sup').oninput = e => { week.sup = e.target.value.trim(); e.target.classList.toggle('bad', !!week.sup && !safeUrl(week.sup)); saveWeek(); renderPreview(); setDirty(true); };
   $('#pub').onclick = async () => {
     const bad = document.querySelectorAll('input.bad').length;
