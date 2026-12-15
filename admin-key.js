@@ -1,0 +1,2 @@
+// 관리자 서명 키 (비밀번호로 잠겨 있음). 새로 만들면 이전에 보낸 링크는 열리지 않습니다.
+window.NALMADA_KEY = {"pub":{"kty":"EC","crv":"P-256","x":"QHBeeHESlm32A_uhQ7DaNKwClbFWkRgo6zyX2GGs5LY","y":"9lZ4yxPM-wFJCeCEh0oazV6pzJmyooNWrV3bCLkMki8"},"salt":"MeGrLk1cHHiMMVBS3sLLXA==","iv":"7k488E4ic5sC8BMz","iter":600000,"ct":"tGyJgD04jA8zV6m+9g/QA74ZGdXyte7JhA8yaKXkjSt1VuRH+4YJby9XKdoRdHCa9SSzm+mQTZwXSAX+v5hFGLCZLPrVq62iF33KvNcsJ86Dql4Bea3zLmQ+X3OUytI8tOG+Wc+1/5ZuFJCJwGPbQWHOzSAvClzjmXBcQ3X3Pp0iLv3kJmJnBQru+I92TmTTwjiFMBGu2dVMoQ=="};
