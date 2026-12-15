@@ -351,9 +351,11 @@ function card({k, sr, h, url, thumb, cls='', go=''}){
            : `<div class="card empty ${cls}">${inner}</div>`;
 }
 function itemCard(x){
-  const yt = ytId(x.url);
-  return card({ k: x.k, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url: fondantPlay(x.url),
-    thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : null });
+  const yt = ytId(x.url), url = fondantPlay(x.url);
+  // 퐁당 썸네일은 저장 뒤 GitHub 자동 작업이 넣어 준다(thumbFor 가 지금 링크와 같을 때만 쓴다)
+  const fthumb = x.thumb && x.thumbFor && fondantPlay(x.thumbFor) === url ? x.thumb : null;
+  return card({ k: x.k, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url,
+    thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : fthumb });
 }
 function heroHtml(date){
   const x = parseDate(date), n = DAYS[(x.getDay()+6)%7];

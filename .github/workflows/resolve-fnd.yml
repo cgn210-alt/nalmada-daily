@@ -1,4 +1,4 @@
-name: 퐁당 짧은 주소를 재생 화면으로
+name: 퐁당 링크 정리(재생 화면, 썸네일)
 on:
   push:
     branches: [main]
@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pages: write
 concurrency: resolve-fnd
 jobs:
   resolve:
@@ -21,6 +22,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           git add data
-          git commit -m "퐁당 짧은 주소를 재생 화면 주소로 바꿈"
+          git commit -m "퐁당 링크 정리(재생 화면, 썸네일)"
           git pull --rebase
           git push
+          # 자동 작업의 저장은 사이트 갱신을 일으키지 않을 수 있어 직접 요청한다
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
