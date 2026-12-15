@@ -191,50 +191,120 @@ function showDay(p){
   renderDay($('#root'), p);
 }
 
+/* ---------- 사이트 저장 (GitHub) ---------- */
+const REPO = 'cgn210-alt/nalmada-daily', BRANCH = 'main';
+const ymd = s => s.replace(/-/g, '');
+const siteBase = () => location.origin + location.pathname;
+const toB64 = u8 => { let s=''; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s); };
+let adminPw = null, ghToken = null, dirty = false;
+
+// GitHub 토큰은 관리자 비밀번호로 잠가서 이 브라우저에만 보관한다
+async function pwKey(pw, salt){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:200000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function storeToken(token){
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, await pwKey(adminPw, salt), new TextEncoder().encode(token)));
+  store.set(LS+'gh', JSON.stringify({salt:toB64(salt), iv:toB64(iv), ct:toB64(ct)}));
+}
+async function readToken(){
+  try {
+    const t = JSON.parse(store.get(LS+'gh') || 'null'); if (!t) return null;
+    const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:fromB64(t.iv)}, await pwKey(adminPw, fromB64(t.salt)), fromB64(t.ct));
+    return new TextDecoder().decode(pt);
+  } catch(e){ return null; }
+}
+async function gh(path, opt={}){
+  const r = await fetch('https://api.github.com' + path, {...opt, headers:{
+    Authorization:'Bearer ' + ghToken, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28',
+    ...(opt.body ? {'Content-Type':'application/json'} : {})}});
+  if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 200));
+  return r.json();
+}
+async function checkToken(token){
+  ghToken = token;
+  const r = await gh(`/repos/${REPO}`);
+  if (!r.permissions || !r.permissions.push) throw new Error('이 토큰으로는 저장소에 쓸 수 없습니다.');
+}
+const isBlank = d => !Object.values(d).some(Boolean);
+// 내용이 있는 날짜만 data/YYYYMMDD.json 으로 한 번에 저장(커밋 1개)
+async function publishWeek(){
+  const files = [];
+  for (let i = 0; i < 7; i++) {
+    if (isBlank(week.days[i])) continue;
+    const p = dayPayload(week, i);
+    files.push({path:`data/${ymd(p.date)}.json`, mode:'100644', type:'blob', content: JSON.stringify(p) + '\n'});
+  }
+  if (!files.length) throw new Error('저장할 내용이 없습니다.');
+  const ref = await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
+  const head = await gh(`/repos/${REPO}/git/commits/${ref.object.sha}`);
+  const tree = await gh(`/repos/${REPO}/git/trees`, {method:'POST', body: JSON.stringify({base_tree: head.tree.sha, tree: files})});
+  const commit = await gh(`/repos/${REPO}/git/commits`, {method:'POST', body: JSON.stringify({message:`날마다 ${rangeText(week)} 저장`, tree: tree.sha, parents:[ref.object.sha]})});
+  await gh(`/repos/${REPO}/git/refs/heads/${BRANCH}`, {method:'PATCH', body: JSON.stringify({sha: commit.sha})});
+  return files.length;
+}
+async function fetchDay(date){
+  const r = await fetch(`data/${ymd(date)}.json?t=${Date.now()}`, {cache:'no-store'});
+  return r.ok ? r.json() : null;
+}
+// 이 브라우저에 입력 기록이 없으면 사이트에 저장된 내용을 불러온다(다른 PC에서 작업한 경우)
+async function fillFromSite(w){
+  for (let i = 0; i < 7; i++) {
+    try {
+      const p = await fetchDay(fmt(addDays(parseDate(w.start), i)));
+      if (p && p.d) { w.days[i] = {...blankDay(), ...p.d}; if (p.sup) w.sup = p.sup; }
+    } catch(e){}
+  }
+}
+
 /* ---------- 편집기 ---------- */
-let week, sel = 0, linkTimer;
+let week, sel = 0;
+function hasLocal(start){ return !!store.get(LS+'w:'+start); }
 function loadWeek(start){
   try { const raw = store.get(LS+'w:'+start); if (raw) return JSON.parse(raw); } catch(e){}
   const w = blankWeek(start);
   const sup = store.get(LS+'sup'); if (sup) w.sup = sup;
   return w;
 }
+async function openWeek(start){
+  const local = hasLocal(start);
+  week = loadWeek(start);
+  if (!local) await fillFromSite(week);
+  dirty = false; saveWeek(); renderEditor();
+}
 function saveWeek(){
   store.set(LS+'w:'+week.start, JSON.stringify(week));
   store.set(LS+'sup', week.sup);
   store.set(LS+'last', week.start);
 }
-function defaultBase(){ return /^https?:/.test(location.protocol) ? location.href.split('#')[0] : ''; }
-function getBase(){ const b = ($('#base')?.value || '').trim().split('#')[0]; return safeUrl(b) ? b : null; }
 function field(label, i, k, ph=''){
   const v = week.days[i][k], isUrl = ['b','l','f'].includes(k);
   return `<div class="row"><label>${label}</label><input data-i="${i}" data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}"${isUrl?' inputmode="url"':''} class="${isUrl && v && !safeUrl(v) ? 'bad':''}"></div>`;
 }
 function dayFilled(d){ return [d.b,d.l,d.f].filter(Boolean).length; }
 function dayLabel(i){ const dt = addDays(parseDate(week.start), i); return `${dt.getMonth()+1}/${dt.getDate()} (${DAYS[i]})`; }
+const dayLink = i => siteBase() + '?d=' + ymd(fmt(addDays(parseDate(week.start), i)));
 function renderPreview(){
   $('#pvlbl').textContent = `사용자 화면 미리보기 · ${dayLabel(sel)}`;
   renderDay($('#pv'), dayPayload(week, sel));
 }
-async function updateLinks(){
-  const base = getBase();
-  $('#nobase').style.display = base ? 'none' : 'block';
-  for (let i = 0; i < 7; i++) {
-    const inp = $(`#lk${i}`);
-    inp.value = base ? base + '#d=' + await signedCode(dayPayload(week, i)) : '';
-    $(`#cp${i}`).disabled = !base;
-  }
+function setDirty(v){ dirty = v; const m = $('#savemsg'); if (m && v) { m.textContent = '저장하지 않은 변경이 있습니다. "사이트에 저장"을 눌러야 링크에 반영됩니다.'; m.style.color = '#d33'; } }
+function ghBox(){
+  return ghToken
+    ? `<p class="note">GitHub 연결됨 · <a href="#" id="ghreset">연결 다시 하기</a></p>`
+    : `<p class="note">이 PC에서 처음 저장할 때 한 번만 GitHub 토큰을 넣어 주세요. 토큰은 관리자 비밀번호로 잠가 이 브라우저에만 보관합니다.</p>
+       <div class="row"><label>GitHub 토큰</label><input type="password" id="ghtok" placeholder="github_pat_..." autocomplete="off"></div>
+       <div class="btns"><button class="btn" id="ghsave">연결</button></div>`;
 }
-function scheduleLinks(){ clearTimeout(linkTimer); linkTimer = setTimeout(updateLinks, 250); }
 function renderEditor(){
   $('#root').innerHTML = `<div class="ed">
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center"><h1>날마다 링크 만들기</h1><button class="btn" id="logout">로그아웃</button></div>
-      <p class="desc">월요일부터 주일까지 일주일 분량을 미리 입력해 두면, 요일마다 그날 내용만 보이는 링크가 하나씩 만들어집니다. 매일 그날의 링크를 보내면 됩니다. 입력 내용은 이 브라우저에 자동 저장됩니다.</p>
+      <p class="desc">월요일부터 주일까지 일주일 분량을 미리 입력하고 "사이트에 저장"을 누르면, 요일마다 날짜만 들어간 짧은 링크로 그날 내용을 볼 수 있습니다. 매일 그날의 링크를 보내면 됩니다.</p>
       <div class="box"><h2>이번 주 설정</h2>
         <div class="row"><label>주 시작일(월요일)</label><input type="date" id="start" value="${week.start}"></div>
         <div class="row"><label>후원신청 링크</label><input id="sup" value="${esc(week.sup)}" class="${week.sup && !safeUrl(week.sup)?'bad':''}"></div>
-        <div class="row"><label>배포 주소</label><input id="base" value="${esc(store.get(LS+'base') || defaultBase())}" placeholder="이 파일을 올려 둔 웹 주소 (예: https://.../nalmada/)"></div>
       </div>
       ${DAYS.map((n,i)=>{ const d = week.days[i]; return `
       <details class="day" data-i="${i}" ${i===sel?'open':''}>
@@ -245,10 +315,14 @@ function renderEditor(){
           <div class="grp">퐁당</div>${field('시리즈·회차', i, 's', '예: 하늘빛향기_49편')}${field('제목', i, 't')}${field('링크', i, 'f', 'https://fnd.my/...')}
         </div>
       </details>`; }).join('')}
+      <div class="box"><h2>사이트에 저장</h2>
+        <div id="ghbox">${ghBox()}</div>
+        <div class="btns" style="margin-top:8px"><button class="btn pri" id="pub" ${ghToken?'':'disabled'}>사이트에 저장</button></div>
+        <p class="note" id="savemsg"></p>
+      </div>
       <div class="box"><h2>요일별 보낼 링크</h2>
-        <p class="note" id="nobase" style="color:#d33">배포 주소를 입력하면 링크가 만들어집니다.</p>
-        ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input readonly id="lk${i}"><button class="btn" id="cp${i}" data-i="${i}">복사</button><button class="btn" data-open="${i}">열기</button></div>`).join('')}
-        <p class="note">링크마다 그날 내용만 들어 있어서, 받는 사람은 그날 콘텐츠만 보게 됩니다. 링크가 길면 단축 주소로 줄여 보내세요.<br>이미 보낸 링크는 나중에 내용을 고쳐도 바뀌지 않습니다. 고친 뒤에는 그날 링크를 다시 복사해 보내 주세요.</p>
+        ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn" id="cp${i}" data-i="${i}">복사</button><button class="btn" data-open="${i}">열기</button></div>`).join('')}
+        <p class="note">카카오톡에 붙여 넣으면 썸네일과 함께 보입니다. 저장한 뒤 사이트에 반영되기까지 1~2분 걸립니다.<br>링크에는 날짜만 들어 있어서, 내용을 고친 뒤 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div class="btns" style="margin-top:10px"><button class="btn" id="clr">이번 주 비우기</button></div>
       </div>
     </div>
@@ -256,7 +330,21 @@ function renderEditor(){
   </div>`;
   renderPreview();
   bindEditor();
-  updateLinks();
+  setDirty(dirty);
+}
+function bindGh(){
+  const s = $('#ghsave');
+  if (s) s.onclick = async () => {
+    const t = $('#ghtok').value.trim();
+    if (!t) return;
+    $('#savemsg').style.color = ''; $('#savemsg').textContent = '확인 중...';
+    try { await checkToken(t); await storeToken(t); }
+    catch(e){ ghToken = null; $('#savemsg').style.color = '#d33'; $('#savemsg').textContent = '연결하지 못했습니다: ' + e.message; return; }
+    $('#ghbox').innerHTML = ghBox(); $('#pub').disabled = false; bindGh();
+    $('#savemsg').textContent = 'GitHub에 연결했습니다.';
+  };
+  const r = $('#ghreset');
+  if (r) r.onclick = e => { e.preventDefault(); ghToken = null; store.set(LS+'gh', ''); $('#ghbox').innerHTML = ghBox(); $('#pub').disabled = true; bindGh(); };
 }
 function bindEditor(){
   document.querySelectorAll('input[data-i]').forEach(inp => {
@@ -265,7 +353,7 @@ function bindEditor(){
       week.days[i][k] = inp.value.trim();
       if (['b','l','f'].includes(k)) inp.classList.toggle('bad', !!inp.value.trim() && !safeUrl(inp.value));
       inp.closest('details').querySelector('summary small').textContent = dayFilled(week.days[i]) + '/3 입력';
-      saveWeek(); sel = i; renderPreview(); scheduleLinks();
+      saveWeek(); sel = i; renderPreview(); setDirty(true);
     };
     inp.onfocus = () => { const i = +inp.dataset.i; if (sel !== i){ sel = i; renderPreview(); } };
   });
@@ -274,24 +362,32 @@ function bindEditor(){
   });
   $('#start').onchange = e => {
     if (!e.target.value) return;
+    if (dirty && !confirm('저장하지 않은 변경이 있습니다. 다른 주로 옮길까요? (입력 내용은 이 브라우저에 남아 있습니다)')) { e.target.value = week.start; return; }
     const mon = fmt(mondayOf(parseDate(e.target.value)));
     if (mon !== e.target.value) alert(`월요일 기준으로 맞춰 ${mon}(월)부터의 주로 설정합니다.`);
-    week = loadWeek(mon); sel = 0; saveWeek(); renderEditor();
+    sel = 0; openWeek(mon);
   };
-  $('#sup').oninput = e => { week.sup = e.target.value.trim(); e.target.classList.toggle('bad', !!week.sup && !safeUrl(week.sup)); saveWeek(); renderPreview(); scheduleLinks(); };
-  $('#base').oninput = e => { store.set(LS+'base', e.target.value.trim()); scheduleLinks(); };
+  $('#sup').oninput = e => { week.sup = e.target.value.trim(); e.target.classList.toggle('bad', !!week.sup && !safeUrl(week.sup)); saveWeek(); renderPreview(); setDirty(true); };
+  $('#pub').onclick = async () => {
+    const bad = document.querySelectorAll('input.bad').length;
+    if (bad && !confirm(`주소 형식이 맞지 않는 칸이 ${bad}개 있습니다. 그래도 저장할까요?`)) return;
+    const m = $('#savemsg'); m.style.color = ''; m.textContent = '저장 중...'; $('#pub').disabled = true;
+    try { const n = await publishWeek(); dirty = false; m.textContent = `${n}일치를 저장했습니다. 1~2분 뒤 링크에 반영됩니다.`; }
+    catch(e){ m.style.color = '#d33'; m.textContent = '저장하지 못했습니다: ' + e.message; }
+    $('#pub').disabled = false;
+  };
   document.querySelectorAll('[id^="cp"]').forEach(b => b.onclick = async () => {
     const inp = $('#lk' + b.dataset.i);
     try { await navigator.clipboard.writeText(inp.value); } catch(e){ inp.select(); document.execCommand('copy'); }
     b.textContent = '복사됨'; setTimeout(()=>b.textContent='복사', 1500);
   });
-  document.querySelectorAll('[data-open]').forEach(b => b.onclick = async () =>
-    window.open(location.href.split('#')[0] + '#d=' + await signedCode(dayPayload(week, +b.dataset.open)), '_blank'));
-  $('#logout').onclick = () => { signKey = null; renderLogin(); };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => window.open(dayLink(+b.dataset.open), '_blank'));
+  $('#logout').onclick = () => { signKey = null; adminPw = null; ghToken = null; renderLogin(); };
   $('#clr').onclick = () => {
-    if (!confirm(`${rangeText(week)} 입력 내용을 모두 비울까요?`)) return;
-    const sup = week.sup; week = blankWeek(week.start); week.sup = sup; sel = 0; saveWeek(); renderEditor();
+    if (!confirm(`${rangeText(week)} 입력 내용을 모두 비울까요? (사이트에 저장된 내용은 그대로 남습니다)`)) return;
+    const sup = week.sup; week = blankWeek(week.start); week.sup = sup; sel = 0; saveWeek(); setDirty(true); renderEditor();
   };
+  bindGh();
 }
 
 /* ---------- 관리자 로그인 ---------- */
@@ -307,27 +403,36 @@ function renderLogin(){
   $('#login').onsubmit = async e => {
     e.preventDefault();
     $('#lmsg').textContent = '확인 중...';
-    try { await unlock($('#pw').value); }
+    const pw = $('#pw').value;
+    try { await unlock(pw); }
     catch(err){ $('#lmsg').textContent = '비밀번호가 맞지 않습니다.'; $('#pw').select(); return; }
+    adminPw = pw; ghToken = await readToken();
     const next = mondayOf(addDays(new Date(), 7));
-    week = loadWeek(store.get(LS+'last') || fmt(next));
-    renderEditor();
+    await openWeek(store.get(LS+'last') || fmt(next));
   };
 }
 
 /* ---------- 시작 ---------- */
+function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다</div></div><div class="v-msg">${t}</div></div>`; }
 (async function(){
-  const m = location.hash.match(/^#d=([\w.-]+)/);
-  if (!window.crypto || !crypto.subtle) {
-    $('#root').innerHTML = '<div class="v"><div class="v-msg">이 화면은 https 주소에서만 열 수 있습니다.</div></div>';
-    return;
+  // 짧은 링크: ?d=YYYYMMDD → 사이트에 저장된 그날 내용을 보여 준다
+  const q = new URLSearchParams(location.search).get('d');
+  if (q !== null) {
+    if (!/^\d{8}$/.test(q)) return message('링크가 올바르지 않습니다.');
+    try {
+      const p = await fetchDay(`${q.slice(0,4)}-${q.slice(4,6)}-${q.slice(6)}`);
+      if (p) return showDay(p);
+    } catch(e){}
+    return message('아직 준비되지 않은 날입니다.<br>잠시 뒤 다시 열어 주세요.');
   }
+  if (!window.crypto || !crypto.subtle) return message('이 화면은 https 주소에서만 열 수 있습니다.');
+  // 이전 방식의 긴 링크(#d=...)도 계속 열리도록 둔다
+  const m = location.hash.match(/^#d=([\w.-]+)/);
   if (m) {
     let p = null;
     try { p = await verifyCode(m[1]); } catch(e){}
     if (p) return showDay(p);
-    $('#root').innerHTML = '<div class="v"><div class="v-msg">확인되지 않은 링크입니다.<br>CGN에서 보낸 링크 전체를 다시 열어 주세요.</div></div>';
-    return;
+    return message('확인되지 않은 링크입니다.<br>CGN에서 보낸 링크 전체를 다시 열어 주세요.');
   }
   renderLogin();
 })();
