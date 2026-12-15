@@ -38,6 +38,7 @@ button,input{font:inherit}
 .card.empty .go{color:var(--sub)}
 .card.support{background:var(--accent-soft);border-color:transparent}
 .v-foot{text-align:center;font-size:12px;color:var(--sub);padding:12px 0 28px}
+.v-foot .adm{display:inline-block;margin-top:10px;color:#b5b0a8;font-size:11px;text-decoration:none}
 .v-msg{padding:60px 24px;text-align:center;color:var(--sub)}
 
 /* ===== 편집기 ===== */
@@ -223,7 +224,7 @@ function renderDay(root, p){
       ${d.items.map(itemCard).join('')}
       ${card({k:'후원신청', h:'함께! 미디어선교', url:p.sup, cls:'support', go:'후원 신청하기'})}
     </div>
-    <div class="v-foot">CGN · 온 세상을 위한 복음의 통로</div>
+    <div class="v-foot">CGN · 온 세상을 위한 복음의 통로<br><a class="adm" href="?admin">관리자</a></div>
   </div>`;
 }
 function showDay(p){
@@ -365,6 +366,7 @@ function renderEditor(){
         <p class="note" id="savemsg"></p>
       </div>
       <div class="box"><h2>요일별 보낼 링크</h2>
+        <div class="lrow"><span><b>항상 오늘</b></span><input readonly id="lktoday" value="${esc(siteBase())}"><button class="btn" id="cptoday" data-i="today">복사</button><button class="btn" data-open="today">열기</button></div>
         ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn" id="cp${i}" data-i="${i}">복사</button><button class="btn" data-open="${i}">열기</button></div>`).join('')}
         <p class="note">카카오톡에 붙여 넣으면 썸네일과 함께 보입니다. 저장한 뒤 사이트에 반영되기까지 1~2분 걸립니다.<br>링크에는 날짜만 들어 있어서, 내용을 고친 뒤 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div class="btns" style="margin-top:10px"><button class="btn" id="clr">이번 주 비우기</button></div>
@@ -441,8 +443,8 @@ function bindEditor(){
     try { await navigator.clipboard.writeText(inp.value); } catch(e){ inp.select(); document.execCommand('copy'); }
     b.textContent = '복사됨'; setTimeout(()=>b.textContent='복사', 1500);
   });
-  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => window.open(dayLink(+b.dataset.open), '_blank'));
-  $('#logout').onclick = () => { signKey = null; adminPw = null; ghToken = null; renderLogin(); };
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => window.open(b.dataset.open === 'today' ? siteBase() : dayLink(+b.dataset.open), '_blank'));
+  $('#logout').onclick = () => { signKey = null; adminPw = null; ghToken = null; location.href = siteBase(); };
   $('#clr').onclick = () => {
     if (!confirm(`${rangeText(week)} 입력 내용을 모두 비울까요? (사이트에 저장된 내용은 그대로 남습니다)`)) return;
     const sup = week.sup; week = blankWeek(week.start); week.sup = sup; sel = 0; saveWeek(); setDirty(true); renderEditor();
@@ -475,8 +477,14 @@ function renderLogin(){
 /* ---------- 시작 ---------- */
 function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다</div></div><div class="v-msg">${t}</div></div>`; }
 (async function(){
+  const params = new URLSearchParams(location.search);
+  // 관리자 모드: ?admin 으로 들어올 때만 로그인 화면을 보여 준다
+  if (params.has('admin')) {
+    if (!window.crypto || !crypto.subtle) return message('이 화면은 https 주소에서만 열 수 있습니다.');
+    return renderLogin();
+  }
   // 짧은 링크: ?d=YYYYMMDD → 사이트에 저장된 그날 내용을 보여 준다
-  const q = new URLSearchParams(location.search).get('d');
+  const q = params.get('d');
   if (q !== null) {
     if (!/^\d{8}$/.test(q)) return message('링크가 올바르지 않습니다.');
     try {
@@ -485,16 +493,21 @@ function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-head">
     } catch(e){}
     return message('아직 준비되지 않은 날입니다.<br>잠시 뒤 다시 열어 주세요.');
   }
-  if (!window.crypto || !crypto.subtle) return message('이 화면은 https 주소에서만 열 수 있습니다.');
   // 이전 방식의 긴 링크(#d=...)도 계속 열리도록 둔다
   const m = location.hash.match(/^#d=([\w.-]+)/);
   if (m) {
+    if (!window.crypto || !crypto.subtle) return message('이 화면은 https 주소에서만 열 수 있습니다.');
     let p = null;
     try { p = await verifyCode(m[1]); } catch(e){}
     if (p) return showDay(p);
     return message('확인되지 않은 링크입니다.<br>CGN에서 보낸 링크 전체를 다시 열어 주세요.');
   }
-  renderLogin();
+  // 기본 주소: 오늘(보는 사람 기기의 날짜) 콘텐츠를 바로 보여 준다
+  try {
+    const p = await fetchDay(fmt(new Date()));
+    if (p) return showDay(p);
+  } catch(e){}
+  message('오늘의 콘텐츠를 준비하고 있습니다.<br>잠시 뒤 다시 열어 주세요.<br><br><a class="adm" href="?admin" style="color:#b5b0a8;font-size:11px">관리자</a>');
 })();
 </script>
 </body>
