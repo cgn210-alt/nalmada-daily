@@ -13,73 +13,174 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>날마다</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{--accent:#E8761E;--accent-soft:#FDF1E6;--ink:#222;--sub:#6b6b6b;--line:#ececec;--bg:#f4f3f0}
+:root{
+  --accent:#FE6B00; --accent-ink:#E05E00; --accent-soft:#FFF3EA; --accent-line:#FFD9BD;
+  --ink:#1C1B1A; --ink2:#3A3835; --sub:#7A746E; --mute:#A9A39C;
+  --line:#ECE8E3; --bg:#F6F4F1; --card:#fff;
+  --r:18px; --shadow:0 1px 2px rgba(28,27,26,.04),0 8px 24px rgba(28,27,26,.06);
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.4}
-button,input{font:inherit}
+body{font-family:var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.5;letter-spacing:-0.01em;word-break:keep-all}
+button,input{font:inherit;letter-spacing:inherit}
+a{color:inherit}
+svg{display:block}
 
 /* ===== 사용자 화면 ===== */
-.v{max-width:480px;margin:0 auto;min-height:100vh;background:#fff;display:flex;flex-direction:column}
-.v-head{padding:22px 20px 6px}
-.v-brand{font-size:13px;color:var(--accent);font-weight:700}
-.v-brand{display:flex;align-items:center;gap:6px}
-.v-brand .logo{height:16px;width:auto;display:block}
-.v-brand .logo-fnd{height:15px}
-.v-brand .dot{color:var(--sub)}
-.v-foot .logo-f{height:14px;width:auto;margin-bottom:6px}
-.v-title{font-size:24px;font-weight:800;margin:2px 0}
-.v-range{font-size:13px;color:var(--sub)}
-.v-body{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
-.card{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff;overflow:hidden}
-.card:active{background:#fafafa}
-.card .k{font-size:12px;color:var(--accent);font-weight:700}
-.card .sr{font-size:13px;color:var(--sub);margin-top:6px}
-.card .h{font-size:17px;font-weight:700;margin-top:3px}
-.card .go{margin-top:12px;font-size:14px;font-weight:600;color:var(--accent)}
-.card .thumb{margin:-16px -16px 14px;aspect-ratio:16/9;background:#eee center/cover no-repeat}
-.card.empty{opacity:.45}
-.card.empty .go{color:var(--sub)}
-.card.support{background:var(--accent-soft);border-color:transparent}
-.v-foot{text-align:center;font-size:12px;color:var(--sub);padding:12px 0 28px}
-.v-foot .adm{display:inline-block;margin-top:10px;color:#b5b0a8;font-size:11px;text-decoration:none}
-.v-msg{padding:60px 24px;text-align:center;color:var(--sub)}
+.v{max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:8px}
+.brand .logo{height:15px;width:auto;display:block}
+.brand .logo-fnd{height:14px}
+.brand .dot{width:3px;height:3px;border-radius:50%;background:var(--mute)}
+.v-top{padding:18px 22px 0}
+.v-hero{position:relative;padding:26px 22px 22px;overflow:hidden}
+.v-hero::before{content:"";position:absolute;right:-70px;top:-90px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,rgba(254,107,0,.16),rgba(254,107,0,0) 70%);pointer-events:none}
+.v-eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border:1px solid var(--accent-line);padding:4px 10px 4px 9px;border-radius:999px}
+.v-eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.v-date{margin:14px 0 2px;font-size:25px;font-weight:700;letter-spacing:-0.03em;line-height:1.3}
+.v-date span{font-weight:500;color:var(--sub);font-size:17px;margin-left:6px;letter-spacing:-0.01em}
+.v-sub{font-size:14px;color:var(--sub)}
+.v-body{padding:4px 16px 8px;display:flex;flex-direction:column;gap:12px;flex:1}
+.v-sec{display:flex;justify-content:space-between;align-items:baseline;padding:6px 6px 0;font-size:13px;color:var(--sub);font-weight:600}
+.v-sec b{color:var(--accent-ink);font-weight:600}
 
-/* ===== 편집기 ===== */
-.ed{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;max-width:1200px;margin:0 auto;padding:24px}
-.ed h1{font-size:20px;margin:0 0 4px}
-.ed .desc{color:var(--sub);font-size:13px;margin:0 0 16px}
-.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
-.box h2{font-size:15px;margin:0 0 10px}
-.row{display:grid;grid-template-columns:140px 1fr;gap:8px;align-items:center;margin-bottom:8px}
-.row label{font-size:13px;color:var(--sub)}
-.row input{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:8px;background:#fff}
-.row input.bad{border-color:#d33;background:#fff6f6}
-.grp{font-size:12px;font-weight:700;color:var(--accent);margin:12px 0 6px}
-details.day{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
-details.day summary{padding:12px 16px;cursor:pointer;font-weight:700;display:flex;justify-content:space-between;list-style:none}
+.card{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;transition:transform .15s ease,box-shadow .15s ease;animation:rise .45s ease both}
+.card:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(28,27,26,.05),0 12px 28px rgba(28,27,26,.09)}
+.card:active{transform:scale(.99)}
+.card .row1{display:flex;align-items:center;gap:14px;padding:17px 16px 17px 18px}
+.card .txt{flex:1;min-width:0}
+.card .k{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--accent-ink);font-weight:600}
+.card .k::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.card .sr{font-size:13px;color:var(--sub);margin-top:6px}
+.card .h{font-size:16.5px;font-weight:650;margin-top:3px;line-height:1.45;letter-spacing:-0.02em;color:var(--ink)}
+.card .sr + .h{margin-top:1px}
+.card .go{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center}
+.card .go svg{width:16px;height:16px}
+.card .thumb{position:relative;aspect-ratio:16/9;background:#EDE9E4 center/cover no-repeat}
+.card .thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.18))}
+.card .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;z-index:1;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.card .play svg{width:20px;height:20px;margin-left:3px;color:var(--accent)}
+.card.empty{box-shadow:none;border:1px dashed #DDD7D0;background:transparent}
+.card.empty .k,.card.empty .h{color:var(--mute)}
+.card.empty .k::before{background:var(--mute)}
+.card .soon{font-size:12px;color:var(--mute);flex:none}
+.card.support{background:linear-gradient(135deg,#FF8A2B 0%,#FE6B00 60%,#F25A00 100%);color:#fff;box-shadow:0 10px 26px rgba(254,107,0,.28)}
+.card.support .row1{padding:20px 18px}
+.card.support .k{color:rgba(255,255,255,.85)}
+.card.support .k::before{background:#fff}
+.card.support .h{color:#fff;font-size:18px;font-weight:700}
+.card.support .go{width:auto;height:auto;border-radius:999px;background:#fff;color:var(--accent-ink);padding:8px 14px;font-size:13px;font-weight:700;display:flex;gap:4px;align-items:center}
+.card.support .go svg{width:14px;height:14px}
+.card.support.empty{background:var(--accent-soft);color:var(--sub)}
+.v-body .card:nth-child(2){animation-delay:.05s}.v-body .card:nth-child(3){animation-delay:.1s}.v-body .card:nth-child(4){animation-delay:.15s}.v-body .card:nth-child(5){animation-delay:.2s}.v-body .card:nth-child(n+6){animation-delay:.25s}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.card{animation:none;transition:none}}
+.v-foot{text-align:center;font-size:12px;color:var(--mute);padding:26px 0 34px}
+.v-foot .logo-f{height:13px;width:auto;display:block;margin:0 auto 8px;opacity:.85}
+.v-foot .adm{display:inline-block;margin-top:12px;color:#C3BDB6;font-size:11px;text-decoration:none}
+.v-msg{margin:8px 16px;padding:40px 24px;text-align:center;color:var(--sub);background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);font-size:14.5px;line-height:1.7}
+
+/* ===== 관리자 공통 ===== */
+.inp{width:100%;height:42px;padding:0 12px;border:1px solid #E2DDD7;border-radius:10px;background:#fff;color:var(--ink);font-size:14px;transition:border-color .15s,box-shadow .15s}
+.inp::placeholder{color:#B9B3AC}
+.inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(254,107,0,.14)}
+.inp.bad{border-color:#E5484D;background:#FFF7F7}
+.inp[readonly]{background:#FAF9F7;color:var(--sub);font-size:12.5px}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.f label small{font-weight:400;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border:1px solid #E2DDD7;background:#fff;border-radius:10px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink2);transition:background .15s,border-color .15s}
+.btn:hover{background:#FAF8F6;border-color:#D6D0C9}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+.btn.lg{height:46px;padding:0 22px;font-size:15px;border-radius:12px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--sub)}
+.btn.ghost:hover{background:#F1EEEA}
+.btn.sm{height:32px;padding:0 10px;font-size:12.5px;border-radius:8px}
+.note{font-size:12.5px;color:var(--sub);margin:8px 0 0;line-height:1.6}
+.msg-ok{color:#1F8A4C}.msg-err{color:#D93036}
+
+/* 로그인 */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(600px 300px at 80% -10%,rgba(254,107,0,.10),transparent),var(--bg)}
+.login-card{width:100%;max-width:380px;background:#fff;border-radius:22px;box-shadow:var(--shadow);padding:30px 28px 26px}
+.login-card h1{font-size:20px;font-weight:700;letter-spacing:-0.03em;margin:22px 0 4px}
+.login-card p{font-size:13.5px;color:var(--sub);margin:0 0 22px}
+.login-card form{display:flex;flex-direction:column;gap:12px}
+.login-card .back{display:block;text-align:center;margin-top:16px;font-size:12.5px;color:var(--mute);text-decoration:none}
+
+/* 편집기 */
+.ad-top{position:sticky;top:0;z-index:5;background:rgba(246,244,241,.88);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.ad-top-in{max-width:1240px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
+.ad-top .ttl{display:flex;align-items:center;gap:12px}
+.ad-top .sep{width:1px;height:16px;background:#DAD4CD}
+.ad-top .name{font-size:14.5px;font-weight:650;letter-spacing:-0.02em}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:28px;max-width:1240px;margin:0 auto;padding:28px 24px 60px}
+.ed-h h1{font-size:21px;font-weight:700;letter-spacing:-0.03em;margin:0 0 6px}
+.ed-h p{color:var(--sub);font-size:13.5px;margin:0 0 20px;line-height:1.65}
+.box{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
+.box-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 14px}
+.box-h h2{font-size:15.5px;font-weight:700;letter-spacing:-0.02em;margin:0}
+.box-h span{font-size:12.5px;color:var(--sub)}
+.week{display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:end}
+.week .range{font-size:13.5px;color:var(--sub);padding-bottom:11px}
+.days{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+details.day{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+details.day summary{padding:14px 18px;cursor:pointer;display:flex;align-items:center;gap:12px;list-style:none;user-select:none}
 details.day summary::-webkit-details-marker{display:none}
-details.day summary small{font-weight:400;color:var(--sub)}
-details.day .in{padding:0 16px 12px}
-.btns{display:flex;flex-wrap:wrap;gap:8px}
-.btn{border:1px solid #ddd;background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer}
-.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.out{margin-top:10px;display:none}
-.out textarea{width:100%;height:70px;font-size:12px;padding:8px;border:1px solid #ddd;border-radius:8px;resize:vertical}
-.lrow{display:grid;grid-template-columns:90px 1fr auto auto;gap:6px;align-items:center;margin-bottom:6px;font-size:13px}
-.lrow input{width:100%;padding:7px 8px;border:1px solid #ddd;border-radius:8px;font-size:12px;color:var(--sub);background:#fafafa}
-.lrow .btn{padding:7px 10px}
-.itm{border:1px solid var(--line);border-radius:10px;padding:10px 12px 4px;margin:10px 0}
-.itm-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}
-.itm-h b{color:var(--accent)}
-.lnk{border:0;background:none;color:var(--sub);cursor:pointer;font-size:12px;text-decoration:underline}
-.note{font-size:12px;color:var(--sub);margin-top:6px}
-.pv{position:sticky;top:24px;align-self:start}
-.pv .lbl{font-size:12px;color:var(--sub);margin-bottom:6px}
-.phone{height:calc(100vh - 80px);max-height:820px;overflow:auto;border:8px solid #222;border-radius:32px;background:#fff}
+details.day .dw{width:44px;height:44px;border-radius:12px;background:#F4F1ED;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;flex:none}
+details.day .dw b{font-size:15px;font-weight:700}
+details.day .dw em{font-style:normal;font-size:11px;color:var(--sub);font-weight:600}
+details.day[open] .dw{background:var(--accent);color:#fff}
+details.day[open] .dw em{color:rgba(255,255,255,.85)}
+details.day .dt{flex:1;font-size:14.5px;font-weight:650}
+details.day summary small{font-size:12px;font-weight:600;color:var(--sub);background:#F4F1ED;padding:4px 9px;border-radius:999px}
+details.day summary small.full{color:#1F8A4C;background:#E8F5EC}
+details.day .chev{width:18px;height:18px;color:var(--mute);transition:transform .2s}
+details.day[open] .chev{transform:rotate(180deg)}
+details.day .in{padding:4px 18px 18px;border-top:1px solid var(--line)}
+.itm{position:relative;border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin:14px 0 0;background:#FDFCFB}
+.itm-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.itm-h b{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.itm-h b i{font-style:normal;width:22px;height:22px;border-radius:7px;background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;font-weight:700}
+.itm .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.itm .grid .wide{grid-column:1 / -1}
+.lnk{border:0;background:none;color:var(--mute);cursor:pointer;font-size:12.5px;padding:4px 6px;border-radius:6px}
+.lnk:hover{color:#D93036;background:#FFF1F1}
+.add{width:100%;margin-top:14px;height:42px;border:1.5px dashed #DCD5CE;background:transparent;border-radius:12px;color:var(--sub);font-weight:600;cursor:pointer;font-size:13.5px}
+.add:hover{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft)}
+.save{border:1px solid var(--accent-line);background:linear-gradient(180deg,#FFF8F2,#fff)}
+.save .acts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.gh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.gh .ok{width:8px;height:8px;border-radius:50%;background:#2EB067;box-shadow:0 0 0 3px rgba(46,176,103,.15)}
+.gh a{color:var(--sub)}
+.gh-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px}
+.lrow{display:grid;grid-template-columns:86px 1fr auto auto;gap:8px;align-items:center;padding:6px 0;font-size:13px}
+.lrow + .lrow{border-top:1px solid #F3F0EC}
+.lrow span{font-weight:600;color:var(--ink2)}
+.lrow.today span{color:var(--accent-ink)}
+.pv{position:sticky;top:76px;align-self:start}
+.pv .lbl{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--sub);margin:0 0 10px 4px}
+.pv .lbl::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.phone{height:calc(100vh - 120px);max-height:800px;overflow:auto;border:10px solid #1C1B1A;border-radius:40px;background:var(--bg);box-shadow:0 24px 60px rgba(28,27,26,.18)}
+.phone::-webkit-scrollbar{width:0}
 .phone .v{min-height:100%}
-@media (max-width:900px){.ed{grid-template-columns:1fr;padding:16px}.pv{position:static}.phone{height:720px;max-width:420px;margin:0 auto}.row{grid-template-columns:1fr;gap:4px}}
+.phone .card{animation:none}
+@media (max-width:960px){
+  .ed{grid-template-columns:1fr;padding:20px 16px 48px}
+  .pv{position:static}
+  .phone{height:720px;max-width:400px;margin:0 auto}
+  .ad-top-in{padding:12px 16px}
+  .week{grid-template-columns:1fr}
+  .week .range{padding:0}
+  .itm .grid{grid-template-columns:1fr}
+  .lrow{grid-template-columns:1fr auto auto}
+  .lrow span{grid-column:1 / -1}
+}
 </style>
 </head>
 <body>
@@ -208,28 +309,44 @@ function dateText(s){
   const x = parseDate(s), n = DAYS[(x.getDay()+6)%7];
   return `${x.getFullYear()}년 ${x.getMonth()+1}월 ${x.getDate()}일 ${n}${n==='주일'?'':'요일'}`;
 }
-function card({k, sr, h, url, thumb, cls='', go='바로 가기'}){
+const ICON = {
+  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+};
+const BRAND = `<div class="brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span class="dot"></span><img class="logo logo-fnd" src="logo-fondant.png" alt="퐁당(fondant)"></div>`;
+function card({k, sr, h, url, thumb, cls='', go=''}){
   const u = safeUrl(url);
-  const inner = `${thumb && u ? `<div class="thumb" style="background-image:url('${esc(thumb)}')"></div>` : ''}
-    <div class="k">${esc(k)}</div>${sr ? `<div class="sr">${esc(sr)}</div>` : ''}
-    <div class="h">${esc(h)}</div><div class="go">${u ? esc(go)+' ›' : '준비 중입니다'}</div>`;
+  const arrow = cls === 'support' ? `<span class="go">${esc(go)}${ICON.right}</span>` : `<span class="go">${ICON.right}</span>`;
+  const inner = `${thumb && u ? `<div class="thumb" style="background-image:url('${esc(thumb)}')"><span class="play">${ICON.play}</span></div>` : ''}
+    <div class="row1"><div class="txt"><div class="k">${esc(k)}</div>${sr ? `<div class="sr">${esc(sr)}</div>` : ''}<div class="h">${esc(h)}</div></div>
+    ${u ? arrow : '<span class="soon">준비 중</span>'}</div>`;
   return u ? `<a class="card ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`
            : `<div class="card empty ${cls}">${inner}</div>`;
 }
 function itemCard(x){
   const yt = ytId(x.url);
   return card({ k: x.k, sr: x.sr, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url: x.url,
-    thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : null, go: yt ? '영상 보기' : '바로 가기' });
+    thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : null });
 }
+function heroHtml(date){
+  const x = parseDate(date), n = DAYS[(x.getDay()+6)%7];
+  return `<div class="v-hero"><span class="v-eyebrow"><i></i>날마다</span>
+    <div class="v-date">${x.getMonth()+1}월 ${x.getDate()}일<span>${n}${n==='주일'?'':'요일'}</span></div>
+    <div class="v-sub">매일 복음 콘텐츠와 함께하는 하루</div></div>`;
+}
+const FOOT = `<div class="v-foot"><img class="logo-f" src="logo-cgn-gray.png" alt="CGN">온 세상을 위한 복음의 통로<br><a class="adm" href="?admin">관리자</a></div>`;
 function renderDay(root, p){
   const d = normDay(p.d);
   root.innerHTML = `<div class="v">
-    <div class="v-head"><div class="v-brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span class="dot">·</span><img class="logo logo-fnd" src="logo-fondant.png" alt="퐁당(fondant)"></div><div class="v-title">날마다</div><div class="v-range">${esc(dateText(p.date))}</div></div>
+    <div class="v-top">${BRAND}</div>
+    ${heroHtml(p.date)}
     <div class="v-body">
+      <div class="v-sec">오늘의 콘텐츠 <b>${d.items.length}</b></div>
       ${d.items.map(itemCard).join('')}
-      ${card({k:'후원신청', h:'함께! 미디어선교', url:p.sup, cls:'support', go:'후원 신청하기'})}
+      ${card({k:'후원신청', h:'함께! 미디어선교', url:p.sup, cls:'support', go:'후원하기'})}
     </div>
-    <div class="v-foot"><img class="logo-f" src="logo-cgn-gray.png" alt="CGN"><br>온 세상을 위한 복음의 통로<br><a class="adm" href="?admin">관리자</a></div>
+    ${FOOT}
   </div>`;
 }
 function showDay(p){
@@ -324,60 +441,72 @@ function saveWeek(){
   store.set(LS+'sup', week.sup);
   store.set(LS+'last', week.start);
 }
-function field(label, i, j, k, ph=''){
+function field(label, i, j, k, ph='', wide=false){
   const v = week.days[i].items[j][k], isUrl = k === 'url';
-  return `<div class="row"><label>${label}</label><input data-i="${i}" data-j="${j}" data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}"${isUrl?' inputmode="url"':''} class="${k==='k'?'kin ':''}${isUrl && v && !safeUrl(v) ? 'bad':''}"></div>`;
+  return `<div class="f${wide?' wide':''}"><label>${label}</label><input class="inp ${k==='k'?'kin ':''}${isUrl && v && !safeUrl(v) ? 'bad':''}" data-i="${i}" data-j="${j}" data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}"${isUrl?' inputmode="url"':''}></div>`;
 }
 const filledText = d => `${d.items.filter(x => x.url).length}/${d.items.length} 입력`;
+const isFull = d => d.items.length > 0 && d.items.every(x => x.url);
 function itemsHtml(i){
   return week.days[i].items.map((x, j) => `<div class="itm">
-      <div class="itm-h"><b>항목 ${j+1}</b><button class="lnk" data-del="${i}:${j}">삭제</button></div>
-      ${field('주황 제목', i, j, 'k', '예: 퐁당 · 복음에 빠지다')}${field('작은 제목 (선택)', i, j, 'sr', '예: 하늘빛향기_49편')}${field('제목', i, j, 'h')}${field('링크', i, j, 'url', 'https://...')}
-    </div>`).join('') + `<button class="btn" data-add="${i}">+ 항목 추가</button>`;
+      <div class="itm-h"><b><i>${j+1}</i>콘텐츠 항목</b><button class="lnk" data-del="${i}:${j}">삭제</button></div>
+      <div class="grid">
+        ${field('주황 제목', i, j, 'k', '예: 퐁당 · 복음에 빠지다')}${field('작은 제목 <small>(선택)</small>', i, j, 'sr', '예: 하늘빛향기_49편')}
+        ${field('제목', i, j, 'h', '', true)}${field('링크', i, j, 'url', 'https://...', true)}
+      </div>
+    </div>`).join('') + `<button class="add" data-add="${i}">+ 항목 추가</button>`;
 }
 function dayLabel(i){ const dt = addDays(parseDate(week.start), i); return `${dt.getMonth()+1}/${dt.getDate()} (${DAYS[i]})`; }
 const dayLink = i => siteBase() + '?d=' + ymd(fmt(addDays(parseDate(week.start), i)));
 function renderPreview(){
-  $('#pvlbl').textContent = `사용자 화면 미리보기 · ${dayLabel(sel)}`;
+  $('#pvlbl').textContent = `미리보기 · ${dayLabel(sel)}`;
   renderDay($('#pv'), dayPayload(week, sel));
 }
-function setDirty(v){ dirty = v; const m = $('#savemsg'); if (m && v) { m.textContent = '저장하지 않은 변경이 있습니다. "사이트에 저장"을 눌러야 링크에 반영됩니다.'; m.style.color = '#d33'; } }
+function setMsg(t, kind=''){ const m = $('#savemsg'); if (!m) return; m.textContent = t; m.className = 'note' + (kind ? ' msg-' + kind : ''); }
+function setDirty(v){ dirty = v; if (v) setMsg('저장하지 않은 변경이 있습니다. "사이트에 저장"을 눌러야 링크에 반영됩니다.', 'err'); }
 function ghBox(){
   return ghToken
-    ? `<p class="note">GitHub 연결됨 · <a href="#" id="ghreset">연결 다시 하기</a></p>`
-    : `<p class="note">이 PC에서 처음 저장할 때 한 번만 GitHub 토큰을 넣어 주세요. 토큰은 관리자 비밀번호로 잠가 이 브라우저에만 보관합니다.</p>
-       <div class="row"><label>GitHub 토큰</label><input type="password" id="ghtok" placeholder="github_pat_..." autocomplete="off"></div>
-       <div class="btns"><button class="btn" id="ghsave">연결</button></div>`;
+    ? `<div class="gh"><span class="ok"></span>GitHub 연결됨 · <a href="#" id="ghreset">연결 다시 하기</a></div>`
+    : `<p class="note" style="margin-top:0">이 PC에서 처음 저장할 때 한 번만 GitHub 토큰을 넣어 주세요. 토큰은 관리자 비밀번호로 잠가 이 브라우저에만 보관합니다.</p>
+       <div class="gh-form"><div class="f"><label>GitHub 토큰</label><input class="inp" type="password" id="ghtok" placeholder="github_pat_..." autocomplete="off"></div><button class="btn" id="ghsave" style="height:42px">연결</button></div>`;
 }
 function renderEditor(){
-  $('#root').innerHTML = `<div class="ed">
+  $('#root').innerHTML = `
+  <header class="ad-top"><div class="ad-top-in">
+    <div class="ttl">${BRAND}<span class="sep"></span><span class="name">날마다 관리자</span></div>
+    <button class="btn ghost sm" id="logout">로그아웃</button>
+  </div></header>
+  <div class="ed">
     <div>
-      <div style="display:flex;justify-content:space-between;align-items:center"><h1>날마다 링크 만들기</h1><button class="btn" id="logout">로그아웃</button></div>
-      <p class="desc">월요일부터 주일까지 일주일 분량을 미리 입력하고 "사이트에 저장"을 누르면, 요일마다 날짜만 들어간 짧은 링크로 그날 내용을 볼 수 있습니다. 매일 그날의 링크를 보내면 됩니다.</p>
-      <div class="box"><h2>이번 주 설정</h2>
-        <div class="row"><label>주 시작일(월요일)</label><input type="date" id="start" value="${week.start}"></div>
-      </div>
-      ${DAYS.map((n,i)=>{ const d = week.days[i]; return `
+      <div class="ed-h"><h1>주간 콘텐츠</h1>
+        <p>월요일부터 주일까지 일주일 분량을 미리 입력하고 "사이트에 저장"을 누르면, 날마다 그날 내용만 보이는 짧은 링크가 만들어집니다.</p></div>
+      <div class="box"><div class="week">
+        <div class="f"><label>주 시작일 (월요일)</label><input class="inp" type="date" id="start" value="${week.start}"></div>
+        <div class="range">${esc(rangeText(week))}</div>
+      </div></div>
+      <div class="days">
+      ${DAYS.map((n,i)=>{ const d = week.days[i], dt = addDays(parseDate(week.start), i); return `
       <details class="day" data-i="${i}" ${i===sel?'open':''}>
-        <summary>${dayLabel(i)} <small>${filledText(d)}</small></summary>
+        <summary><span class="dw"><em>${n}</em><b>${dt.getDate()}</b></span><span class="dt">${dt.getMonth()+1}월 ${dt.getDate()}일</span><small class="${isFull(d)?'full':''}">${filledText(d)}</small><span class="chev">${ICON.chev}</span></summary>
         <div class="in">${itemsHtml(i)}</div>
       </details>`; }).join('')}
-      <div class="box"><h2>후원신청 <small style="font-weight:400;color:var(--sub)">· 모든 날 맨 아래에 고정</small></h2>
-        <div class="row"><label>후원신청 링크</label><input id="sup" value="${esc(week.sup)}" class="${week.sup && !safeUrl(week.sup)?'bad':''}"></div>
       </div>
-      <div class="box"><h2>사이트에 저장</h2>
+      <div class="box"><div class="box-h"><h2>후원신청</h2><span>모든 날 맨 아래에 고정</span></div>
+        <div class="f"><label>후원신청 링크</label><input class="inp ${week.sup && !safeUrl(week.sup)?'bad':''}" id="sup" value="${esc(week.sup)}"></div>
+      </div>
+      <div class="box save"><div class="box-h"><h2>사이트에 저장</h2></div>
         <div id="ghbox">${ghBox()}</div>
-        <div class="btns" style="margin-top:8px"><button class="btn pri" id="pub" ${ghToken?'':'disabled'}>사이트에 저장</button></div>
+        <div class="acts"><button class="btn pri lg" id="pub" ${ghToken?'':'disabled'}>사이트에 저장</button></div>
         <p class="note" id="savemsg"></p>
       </div>
-      <div class="box"><h2>요일별 보낼 링크</h2>
-        <div class="lrow"><span><b>항상 오늘</b></span><input readonly id="lktoday" value="${esc(siteBase())}"><button class="btn" id="cptoday" data-i="today">복사</button><button class="btn" data-open="today">열기</button></div>
-        ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn" id="cp${i}" data-i="${i}">복사</button><button class="btn" data-open="${i}">열기</button></div>`).join('')}
-        <p class="note">카카오톡에 붙여 넣으면 썸네일과 함께 보입니다. 저장한 뒤 사이트에 반영되기까지 1~2분 걸립니다.<br>링크에는 날짜만 들어 있어서, 내용을 고친 뒤 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
-        <div class="btns" style="margin-top:10px"><button class="btn" id="clr">이번 주 비우기</button></div>
+      <div class="box"><div class="box-h"><h2>보낼 링크</h2><span>카톡에 붙여 넣으면 썸네일과 함께 보입니다</span></div>
+        <div class="lrow today"><span>항상 오늘</span><input class="inp" readonly id="lktoday" value="${esc(siteBase())}"><button class="btn sm" id="cptoday" data-i="today">복사</button><button class="btn sm" data-open="today">열기</button></div>
+        ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input class="inp" readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn sm" id="cp${i}" data-i="${i}">복사</button><button class="btn sm" data-open="${i}">열기</button></div>`).join('')}
+        <p class="note">저장한 뒤 사이트에 반영되기까지 1~2분 걸립니다. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
+        <div style="margin-top:14px"><button class="btn sm" id="clr">이번 주 비우기</button></div>
       </div>
     </div>
-    <div class="pv"><div class="lbl" id="pvlbl"></div><div class="phone"><div id="pv"></div></div></div>
+    <aside class="pv"><div class="lbl" id="pvlbl"></div><div class="phone"><div id="pv"></div></div></aside>
   </div>`;
   renderPreview();
   bindEditor();
@@ -388,11 +517,11 @@ function bindGh(){
   if (s) s.onclick = async () => {
     const t = $('#ghtok').value.trim();
     if (!t) return;
-    $('#savemsg').style.color = ''; $('#savemsg').textContent = '확인 중...';
+    setMsg('확인 중...');
     try { await checkToken(t); await storeToken(t); }
-    catch(e){ ghToken = null; $('#savemsg').style.color = '#d33'; $('#savemsg').textContent = '연결하지 못했습니다: ' + e.message; return; }
+    catch(e){ ghToken = null; setMsg('연결하지 못했습니다: ' + e.message, 'err'); return; }
     $('#ghbox').innerHTML = ghBox(); $('#pub').disabled = false; bindGh();
-    $('#savemsg').textContent = 'GitHub에 연결했습니다.';
+    setMsg('GitHub에 연결했습니다.', 'ok');
   };
   const r = $('#ghreset');
   if (r) r.onclick = e => { e.preventDefault(); ghToken = null; store.set(LS+'gh', ''); $('#ghbox').innerHTML = ghBox(); $('#pub').disabled = true; bindGh(); };
@@ -403,7 +532,7 @@ function bindEditor(){
       const i = +inp.dataset.i, j = +inp.dataset.j, k = inp.dataset.k;
       week.days[i].items[j][k] = inp.value.trim();
       if (k === 'url') inp.classList.toggle('bad', !!inp.value.trim() && !safeUrl(inp.value));
-      inp.closest('details').querySelector('summary small').textContent = filledText(week.days[i]);
+      const sm = inp.closest('details').querySelector('summary small'); sm.textContent = filledText(week.days[i]); sm.classList.toggle('full', isFull(week.days[i]));
       saveWeek(); sel = i; renderPreview(); setDirty(true);
     };
     // 링크 칸: 입력을 마치면(붙여 넣기 포함) 주소를 짧게 정리한다
@@ -438,9 +567,9 @@ function bindEditor(){
   $('#pub').onclick = async () => {
     const bad = document.querySelectorAll('input.bad').length;
     if (bad && !confirm(`주소 형식이 맞지 않는 칸이 ${bad}개 있습니다. 그래도 저장할까요?`)) return;
-    const m = $('#savemsg'); m.style.color = ''; m.textContent = '저장 중...'; $('#pub').disabled = true;
-    try { const n = await publishWeek(); dirty = false; m.textContent = `${n}일치를 저장했습니다. 1~2분 뒤 링크에 반영됩니다.`; }
-    catch(e){ m.style.color = '#d33'; m.textContent = '저장하지 못했습니다: ' + e.message; }
+    setMsg('저장 중...'); $('#pub').disabled = true;
+    try { const n = await publishWeek(); dirty = false; setMsg(`${n}일치를 저장했습니다. 1~2분 뒤 링크에 반영됩니다.`, 'ok'); }
+    catch(e){ setMsg('저장하지 못했습니다: ' + e.message, 'err'); }
     $('#pub').disabled = false;
   };
   document.querySelectorAll('[id^="cp"]').forEach(b => b.onclick = async () => {
@@ -459,13 +588,18 @@ function bindEditor(){
 
 /* ---------- 관리자 로그인 ---------- */
 function renderLogin(){
-  if (!window.NALMADA_KEY) { $('#root').innerHTML = '<div class="v"><div class="v-msg">관리자 설정이 아직 되어 있지 않습니다.</div></div>'; return; }
-  $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span class="dot">·</span><img class="logo logo-fnd" src="logo-fondant.png" alt="퐁당(fondant)"></div><div class="v-title">날마다 관리자</div></div>
-    <form class="v-body" id="login">
-      <input type="password" id="pw" placeholder="관리자 비밀번호" autocomplete="current-password" style="padding:12px;border:1px solid #ddd;border-radius:10px">
-      <button class="btn pri" type="submit">로그인</button>
-      <p class="note" id="lmsg"></p>
-    </form></div>`;
+  if (!window.NALMADA_KEY) return message('관리자 설정이 아직 되어 있지 않습니다.');
+  $('#root').innerHTML = `<div class="login"><div class="login-card">
+    ${BRAND}
+    <h1>날마다 관리자</h1>
+    <p>콘텐츠를 입력하고 사이트에 저장합니다.</p>
+    <form id="login">
+      <div class="f"><label for="pw">관리자 비밀번호</label><input class="inp" type="password" id="pw" autocomplete="current-password"></div>
+      <button class="btn pri lg" type="submit">로그인</button>
+      <p class="note" id="lmsg" style="margin:0;text-align:center"></p>
+    </form>
+    <a class="back" href="./">오늘의 콘텐츠 보기</a>
+  </div></div>`;
   $('#pw').focus();
   $('#login').onsubmit = async e => {
     e.preventDefault();
@@ -480,7 +614,7 @@ function renderLogin(){
 }
 
 /* ---------- 시작 ---------- */
-function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span class="dot">·</span><img class="logo logo-fnd" src="logo-fondant.png" alt="퐁당(fondant)"></div><div class="v-title">날마다</div></div><div class="v-msg">${t}</div></div>`; }
+function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-top">${BRAND}</div><div class="v-hero"><span class="v-eyebrow"><i></i>날마다</span></div><div class="v-msg">${t}</div>${FOOT}</div>`; }
 (async function(){
   const params = new URLSearchParams(location.search);
   // 관리자 모드: ?admin 으로 들어올 때만 로그인 화면을 보여 준다
