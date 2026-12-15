@@ -341,13 +341,20 @@ const ICON = {
   chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
 };
 const BRAND = `<div class="brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span class="dot"></span><img class="logo logo-fnd" src="logo-fondant.png" alt="퐁당(fondant)"></div>`;
+// 카카오톡 안의 창은 퐁당 로그인과 '보호된 미디어 ID' 허용을 기억하지 못해, 퐁당 링크는 휴대폰 기본 브라우저로 연다
+const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent);
+function kakaoExternal(u){
+  if (!IN_KAKAO) return null;
+  try { if (/(^|\.)(fondant\.kr|fnd\.my)$/.test(new URL(u).hostname)) return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u); } catch(e){}
+  return null;
+}
 function card({k, sr, h, url, thumb, cls='', go=''}){
-  const u = safeUrl(url);
+  const u = safeUrl(url), ext = u && kakaoExternal(u);
   const arrow = cls === 'support' ? `<span class="go">${esc(go)}${ICON.right}</span>` : `<span class="go">${ICON.right}</span>`;
   const inner = `${thumb && u ? `<div class="thumb" style="background-image:url('${esc(thumb)}')"><span class="play">${ICON.play}</span></div>` : ''}
     <div class="row1"><div class="txt"><div class="k">${esc(k)}</div>${sr ? `<div class="sr">${esc(sr)}</div>` : ''}<div class="h">${esc(h)}</div></div>
     ${u ? arrow : '<span class="soon">준비 중</span>'}</div>`;
-  return u ? `<a class="card ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`
+  return u ? `<a class="card ${cls}" href="${esc(ext || u)}"${ext ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>`
            : `<div class="card empty ${cls}">${inner}</div>`;
 }
 function itemCard(x){
