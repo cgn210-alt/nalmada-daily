@@ -24,6 +24,9 @@ button,input{font:inherit}
 .v{max-width:480px;margin:0 auto;min-height:100vh;background:#fff;display:flex;flex-direction:column}
 .v-head{padding:22px 20px 6px}
 .v-brand{font-size:13px;color:var(--accent);font-weight:700}
+.v-brand{display:flex;align-items:center;gap:6px}
+.v-brand .logo{height:16px;width:auto;display:block}
+.v-foot .logo-f{height:14px;width:auto;margin-bottom:6px}
 .v-title{font-size:24px;font-weight:800;margin:2px 0}
 .v-range{font-size:13px;color:var(--sub)}
 .v-body{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
@@ -219,12 +222,12 @@ function itemCard(x){
 function renderDay(root, p){
   const d = normDay(p.d);
   root.innerHTML = `<div class="v">
-    <div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다</div><div class="v-range">${esc(dateText(p.date))}</div></div>
+    <div class="v-head"><div class="v-brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span>· 퐁당</span></div><div class="v-title">날마다</div><div class="v-range">${esc(dateText(p.date))}</div></div>
     <div class="v-body">
       ${d.items.map(itemCard).join('')}
       ${card({k:'후원신청', h:'함께! 미디어선교', url:p.sup, cls:'support', go:'후원 신청하기'})}
     </div>
-    <div class="v-foot">CGN · 온 세상을 위한 복음의 통로<br><a class="adm" href="?admin">관리자</a></div>
+    <div class="v-foot"><img class="logo-f" src="logo-cgn-gray.png" alt="CGN"><br>온 세상을 위한 복음의 통로<br><a class="adm" href="?admin">관리자</a></div>
   </div>`;
 }
 function showDay(p){
@@ -455,7 +458,7 @@ function bindEditor(){
 /* ---------- 관리자 로그인 ---------- */
 function renderLogin(){
   if (!window.NALMADA_KEY) { $('#root').innerHTML = '<div class="v"><div class="v-msg">관리자 설정이 아직 되어 있지 않습니다.</div></div>'; return; }
-  $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다 관리자</div></div>
+  $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span>· 퐁당</span></div><div class="v-title">날마다 관리자</div></div>
     <form class="v-body" id="login">
       <input type="password" id="pw" placeholder="관리자 비밀번호" autocomplete="current-password" style="padding:12px;border:1px solid #ddd;border-radius:10px">
       <button class="btn pri" type="submit">로그인</button>
@@ -475,7 +478,7 @@ function renderLogin(){
 }
 
 /* ---------- 시작 ---------- */
-function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다</div></div><div class="v-msg">${t}</div></div>`; }
+function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span>· 퐁당</span></div><div class="v-title">날마다</div></div><div class="v-msg">${t}</div></div>`; }
 (async function(){
   const params = new URLSearchParams(location.search);
   // 관리자 모드: ?admin 으로 들어올 때만 로그인 화면을 보여 준다
