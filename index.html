@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="날마다 · CGN">
+<meta property="og:description" content="오늘의 일일통독 · 생명의 삶 · 퐁당">
+<meta property="og:type" content="website">
+<!-- 카카오톡 미리보기는 전체 주소만 인식합니다. -->
+<meta property="og:image" content="https://cgn210-alt.github.io/nalmada-daily/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>날마다 · CGN</title>
+<style>
+:root{--accent:#E8761E;--accent-soft:#FDF1E6;--ink:#222;--sub:#6b6b6b;--line:#ececec;--bg:#f4f3f0}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.4}
+button,input{font:inherit}
+
+/* ===== 사용자 화면 ===== */
+.v{max-width:480px;margin:0 auto;min-height:100vh;background:#fff;display:flex;flex-direction:column}
+.v-head{padding:22px 20px 6px}
+.v-brand{font-size:13px;color:var(--accent);font-weight:700}
+.v-title{font-size:24px;font-weight:800;margin:2px 0}
+.v-range{font-size:13px;color:var(--sub)}
+.v-body{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff;overflow:hidden}
+.card:active{background:#fafafa}
+.card .k{font-size:12px;color:var(--accent);font-weight:700}
+.card .sr{font-size:13px;color:var(--sub);margin-top:6px}
+.card .h{font-size:17px;font-weight:700;margin-top:3px}
+.card .go{margin-top:12px;font-size:14px;font-weight:600;color:var(--accent)}
+.card .thumb{margin:-16px -16px 14px;aspect-ratio:16/9;background:#eee center/cover no-repeat}
+.card.empty{opacity:.45}
+.card.empty .go{color:var(--sub)}
+.card.support{background:var(--accent-soft);border-color:transparent}
+.v-foot{text-align:center;font-size:12px;color:var(--sub);padding:12px 0 28px}
+.v-msg{padding:60px 24px;text-align:center;color:var(--sub)}
+
+/* ===== 편집기 ===== */
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;max-width:1200px;margin:0 auto;padding:24px}
+.ed h1{font-size:20px;margin:0 0 4px}
+.ed .desc{color:var(--sub);font-size:13px;margin:0 0 16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.box h2{font-size:15px;margin:0 0 10px}
+.row{display:grid;grid-template-columns:140px 1fr;gap:8px;align-items:center;margin-bottom:8px}
+.row label{font-size:13px;color:var(--sub)}
+.row input{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:8px;background:#fff}
+.row input.bad{border-color:#d33;background:#fff6f6}
+.grp{font-size:12px;font-weight:700;color:var(--accent);margin:12px 0 6px}
+details.day{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+details.day summary{padding:12px 16px;cursor:pointer;font-weight:700;display:flex;justify-content:space-between;list-style:none}
+details.day summary::-webkit-details-marker{display:none}
+details.day summary small{font-weight:400;color:var(--sub)}
+details.day .in{padding:0 16px 12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:1px solid #ddd;background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.out{margin-top:10px;display:none}
+.out textarea{width:100%;height:70px;font-size:12px;padding:8px;border:1px solid #ddd;border-radius:8px;resize:vertical}
+.lrow{display:grid;grid-template-columns:90px 1fr auto auto;gap:6px;align-items:center;margin-bottom:6px;font-size:13px}
+.lrow input{width:100%;padding:7px 8px;border:1px solid #ddd;border-radius:8px;font-size:12px;color:var(--sub);background:#fafafa}
+.lrow .btn{padding:7px 10px}
+.note{font-size:12px;color:var(--sub);margin-top:6px}
+.pv{position:sticky;top:24px;align-self:start}
+.pv .lbl{font-size:12px;color:var(--sub);margin-bottom:6px}
+.phone{height:calc(100vh - 80px);max-height:820px;overflow:auto;border:8px solid #222;border-radius:32px;background:#fff}
+.phone .v{min-height:100%}
+@media (max-width:900px){.ed{grid-template-columns:1fr;padding:16px}.pv{position:static}.phone{height:720px;max-width:420px;margin:0 auto}.row{grid-template-columns:1fr;gap:4px}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="admin-key.js"></script>
+<script id="app">
+const DAYS = ['월','화','수','목','금','토','주일'];
+const DEFAULT_SUPPORT = 'https://online.mrm.or.kr/DhDGO0b?roselect=regular';
+const LS = 'nalmada:';
+const $ = (s, r=document) => r.querySelector(s);
+const mem = {};
+const store = {
+  get(k){ try { return window.localStorage.getItem(k); } catch(e){ return mem[k] ?? null; } },
+  set(k,v){ try { window.localStorage.setItem(k,v); } catch(e){ mem[k] = v; } }
+};
+
+/* ---------- 공통 유틸 ---------- */
+const pad = n => String(n).padStart(2,'0');
+const parseDate = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay()+6)%7)); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function safeUrl(u){ try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : null; } catch(e){ return null; } }
+function ytId(u){
+  try {
+    const x = new URL(u);
+    if (x.hostname.endsWith('youtu.be')) return x.pathname.slice(1).split('/')[0] || null;
+    if (x.hostname.includes('youtube.com')) {
+      if (x.searchParams.get('v')) return x.searchParams.get('v');
+      const m = x.pathname.match(/\/(shorts|live|embed)\/([^/?]+)/);
+      if (m) return m[2];
+    }
+  } catch(e){}
+  return null;
+}
+const blankDay = () => ({ b:'', l:'', lt:'', s:'', t:'', f:'' });
+const blankWeek = start => ({ v:1, start, sup:DEFAULT_SUPPORT, days:Array.from({length:7}, blankDay) });
+
+/* ---------- 링크용 인코딩 ---------- */
+function b64u(bytes){ let s=''; for (let i=0;i<bytes.length;i+=0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function unb64u(str){ const s = atob(str.replace(/-/g,'+').replace(/_/g,'/')); const b = new Uint8Array(s.length); for (let i=0;i<s.length;i++) b[i]=s.charCodeAt(i); return b; }
+async function encodeData(obj){
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  if (window.CompressionStream) {
+    const st = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return 'z' + b64u(new Uint8Array(await new Response(st).arrayBuffer()));
+  }
+  return 'p' + b64u(bytes);
+}
+async function decodeData(code){
+  let bytes = unb64u(code.slice(1));
+  if (code[0] === 'z') {
+    const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    bytes = new Uint8Array(await new Response(st).arrayBuffer());
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+/* ---------- 관리자 서명 ----------
+   관리자 비밀번호로 잠긴 서명 키(admin-key.js)로 링크에 서명하고,
+   사용자 화면은 공개 키로 서명을 확인한 링크만 보여 준다. */
+const fromB64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+let signKey = null;
+async function unlock(pw){
+  const K = window.NALMADA_KEY;
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const aes = await crypto.subtle.deriveKey({name:'PBKDF2', salt:fromB64(K.salt), iterations:K.iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const pkcs8 = await crypto.subtle.decrypt({name:'AES-GCM', iv:fromB64(K.iv)}, aes, fromB64(K.ct)); // 비밀번호가 틀리면 여기서 실패
+  signKey = await crypto.subtle.importKey('pkcs8', pkcs8, {name:'ECDSA', namedCurve:'P-256'}, false, ['sign']);
+}
+async function signedCode(obj){
+  const code = await encodeData(obj);
+  const sig = await crypto.subtle.sign({name:'ECDSA', hash:'SHA-256'}, signKey, new TextEncoder().encode(code));
+  return code + '.' + b64u(new Uint8Array(sig));
+}
+async function verifyCode(str){
+  const [code, sig] = str.split('.');
+  if (!code || !sig || !window.NALMADA_KEY) return null;
+  const pub = await crypto.subtle.importKey('jwk', {...window.NALMADA_KEY.pub, ext:true}, {name:'ECDSA', namedCurve:'P-256'}, false, ['verify']);
+  const ok = await crypto.subtle.verify({name:'ECDSA', hash:'SHA-256'}, pub, unb64u(sig), new TextEncoder().encode(code));
+  return ok ? decodeData(code) : null;
+}
+
+// 하루치 링크에 담는 내용: 날짜, 후원 링크, 그날의 콘텐츠
+const dayPayload = (w, i) => ({ v:2, date: fmt(addDays(parseDate(w.start), i)), sup: w.sup, d: w.days[i] });
+
+/* ---------- 사용자 화면 (하루 단위) ---------- */
+function rangeText(w){
+  const a = parseDate(w.start), b = addDays(a, 6);
+  return `${a.getFullYear()}.${a.getMonth()+1}.${a.getDate()}(월) – ${b.getMonth()+1}.${b.getDate()}(주일)`;
+}
+function dateText(s){
+  const x = parseDate(s), n = DAYS[(x.getDay()+6)%7];
+  return `${x.getFullYear()}년 ${x.getMonth()+1}월 ${x.getDate()}일 ${n}${n==='주일'?'':'요일'}`;
+}
+function card({k, sr, h, url, thumb, cls='', go='바로 가기'}){
+  const u = safeUrl(url);
+  const inner = `${thumb && u ? `<div class="thumb" style="background-image:url('${esc(thumb)}')"></div>` : ''}
+    <div class="k">${esc(k)}</div>${sr ? `<div class="sr">${esc(sr)}</div>` : ''}
+    <div class="h">${esc(h)}</div><div class="go">${u ? esc(go)+' ›' : '준비 중입니다'}</div>`;
+  return u ? `<a class="card ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`
+           : `<div class="card empty ${cls}">${inner}</div>`;
+}
+function renderDay(root, p){
+  const d = p.d || blankDay(), yt = ytId(d.l);
+  root.innerHTML = `<div class="v">
+    <div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다</div><div class="v-range">${esc(dateText(p.date))}</div></div>
+    <div class="v-body">
+      ${card({k:'일일통독 · CGN과 함께', h:'오늘의 통독', url:d.b})}
+      ${card({k:'생명의 삶 · 영적 회복', h:d.lt || '생명의 삶', url:d.l, thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : null, go:'영상 보기'})}
+      ${card({k:'퐁당 · 복음에 빠지다', sr:d.s, h:d.t || '퐁당 콘텐츠', url:d.f})}
+      ${card({k:'후원신청', h:'함께! 미디어선교', url:p.sup, cls:'support', go:'후원 신청하기'})}
+    </div>
+    <div class="v-foot">CGN · 온 세상을 위한 복음의 통로</div>
+  </div>`;
+}
+function showDay(p){
+  document.title = '날마다 · ' + dateText(p.date);
+  renderDay($('#root'), p);
+}
+
+/* ---------- 편집기 ---------- */
+let week, sel = 0, linkTimer;
+function loadWeek(start){
+  try { const raw = store.get(LS+'w:'+start); if (raw) return JSON.parse(raw); } catch(e){}
+  const w = blankWeek(start);
+  const sup = store.get(LS+'sup'); if (sup) w.sup = sup;
+  return w;
+}
+function saveWeek(){
+  store.set(LS+'w:'+week.start, JSON.stringify(week));
+  store.set(LS+'sup', week.sup);
+  store.set(LS+'last', week.start);
+}
+function defaultBase(){ return /^https?:/.test(location.protocol) ? location.href.split('#')[0] : ''; }
+function getBase(){ const b = ($('#base')?.value || '').trim().split('#')[0]; return safeUrl(b) ? b : null; }
+function field(label, i, k, ph=''){
+  const v = week.days[i][k], isUrl = ['b','l','f'].includes(k);
+  return `<div class="row"><label>${label}</label><input data-i="${i}" data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}"${isUrl?' inputmode="url"':''} class="${isUrl && v && !safeUrl(v) ? 'bad':''}"></div>`;
+}
+function dayFilled(d){ return [d.b,d.l,d.f].filter(Boolean).length; }
+function dayLabel(i){ const dt = addDays(parseDate(week.start), i); return `${dt.getMonth()+1}/${dt.getDate()} (${DAYS[i]})`; }
+function renderPreview(){
+  $('#pvlbl').textContent = `사용자 화면 미리보기 · ${dayLabel(sel)}`;
+  renderDay($('#pv'), dayPayload(week, sel));
+}
+async function updateLinks(){
+  const base = getBase();
+  $('#nobase').style.display = base ? 'none' : 'block';
+  for (let i = 0; i < 7; i++) {
+    const inp = $(`#lk${i}`);
+    inp.value = base ? base + '#d=' + await signedCode(dayPayload(week, i)) : '';
+    $(`#cp${i}`).disabled = !base;
+  }
+}
+function scheduleLinks(){ clearTimeout(linkTimer); linkTimer = setTimeout(updateLinks, 250); }
+function renderEditor(){
+  $('#root').innerHTML = `<div class="ed">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><h1>날마다 링크 만들기</h1><button class="btn" id="logout">로그아웃</button></div>
+      <p class="desc">월요일부터 주일까지 일주일 분량을 미리 입력해 두면, 요일마다 그날 내용만 보이는 링크가 하나씩 만들어집니다. 매일 그날의 링크를 보내면 됩니다. 입력 내용은 이 브라우저에 자동 저장됩니다.</p>
+      <div class="box"><h2>이번 주 설정</h2>
+        <div class="row"><label>주 시작일(월요일)</label><input type="date" id="start" value="${week.start}"></div>
+        <div class="row"><label>후원신청 링크</label><input id="sup" value="${esc(week.sup)}" class="${week.sup && !safeUrl(week.sup)?'bad':''}"></div>
+        <div class="row"><label>배포 주소</label><input id="base" value="${esc(store.get(LS+'base') || defaultBase())}" placeholder="이 파일을 올려 둔 웹 주소 (예: https://.../nalmada/)"></div>
+      </div>
+      ${DAYS.map((n,i)=>{ const d = week.days[i]; return `
+      <details class="day" data-i="${i}" ${i===sel?'open':''}>
+        <summary>${dayLabel(i)} <small>${dayFilled(d)}/3 입력</small></summary>
+        <div class="in">
+          <div class="grp">일일통독</div>${field('링크', i, 'b', 'https://fnd.my/...')}
+          <div class="grp">생명의 삶</div>${field('유튜브 링크', i, 'l', 'https://youtu.be/...')}${field('제목 (선택)', i, 'lt')}
+          <div class="grp">퐁당</div>${field('시리즈·회차', i, 's', '예: 하늘빛향기_49편')}${field('제목', i, 't')}${field('링크', i, 'f', 'https://fnd.my/...')}
+        </div>
+      </details>`; }).join('')}
+      <div class="box"><h2>요일별 보낼 링크</h2>
+        <p class="note" id="nobase" style="color:#d33">배포 주소를 입력하면 링크가 만들어집니다.</p>
+        ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input readonly id="lk${i}"><button class="btn" id="cp${i}" data-i="${i}">복사</button><button class="btn" data-open="${i}">열기</button></div>`).join('')}
+        <p class="note">링크마다 그날 내용만 들어 있어서, 받는 사람은 그날 콘텐츠만 보게 됩니다. 링크가 길면 단축 주소로 줄여 보내세요.<br>이미 보낸 링크는 나중에 내용을 고쳐도 바뀌지 않습니다. 고친 뒤에는 그날 링크를 다시 복사해 보내 주세요.</p>
+        <div class="btns" style="margin-top:10px"><button class="btn" id="clr">이번 주 비우기</button></div>
+      </div>
+    </div>
+    <div class="pv"><div class="lbl" id="pvlbl"></div><div class="phone"><div id="pv"></div></div></div>
+  </div>`;
+  renderPreview();
+  bindEditor();
+  updateLinks();
+}
+function bindEditor(){
+  document.querySelectorAll('input[data-i]').forEach(inp => {
+    inp.oninput = () => {
+      const i = +inp.dataset.i, k = inp.dataset.k;
+      week.days[i][k] = inp.value.trim();
+      if (['b','l','f'].includes(k)) inp.classList.toggle('bad', !!inp.value.trim() && !safeUrl(inp.value));
+      inp.closest('details').querySelector('summary small').textContent = dayFilled(week.days[i]) + '/3 입력';
+      saveWeek(); sel = i; renderPreview(); scheduleLinks();
+    };
+    inp.onfocus = () => { const i = +inp.dataset.i; if (sel !== i){ sel = i; renderPreview(); } };
+  });
+  document.querySelectorAll('details.day').forEach(dt => dt.ontoggle = () => {
+    if (dt.open){ sel = +dt.dataset.i; renderPreview(); }
+  });
+  $('#start').onchange = e => {
+    if (!e.target.value) return;
+    const mon = fmt(mondayOf(parseDate(e.target.value)));
+    if (mon !== e.target.value) alert(`월요일 기준으로 맞춰 ${mon}(월)부터의 주로 설정합니다.`);
+    week = loadWeek(mon); sel = 0; saveWeek(); renderEditor();
+  };
+  $('#sup').oninput = e => { week.sup = e.target.value.trim(); e.target.classList.toggle('bad', !!week.sup && !safeUrl(week.sup)); saveWeek(); renderPreview(); scheduleLinks(); };
+  $('#base').oninput = e => { store.set(LS+'base', e.target.value.trim()); scheduleLinks(); };
+  document.querySelectorAll('[id^="cp"]').forEach(b => b.onclick = async () => {
+    const inp = $('#lk' + b.dataset.i);
+    try { await navigator.clipboard.writeText(inp.value); } catch(e){ inp.select(); document.execCommand('copy'); }
+    b.textContent = '복사됨'; setTimeout(()=>b.textContent='복사', 1500);
+  });
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = async () =>
+    window.open(location.href.split('#')[0] + '#d=' + await signedCode(dayPayload(week, +b.dataset.open)), '_blank'));
+  $('#logout').onclick = () => { signKey = null; renderLogin(); };
+  $('#clr').onclick = () => {
+    if (!confirm(`${rangeText(week)} 입력 내용을 모두 비울까요?`)) return;
+    const sup = week.sup; week = blankWeek(week.start); week.sup = sup; sel = 0; saveWeek(); renderEditor();
+  };
+}
+
+/* ---------- 관리자 로그인 ---------- */
+function renderLogin(){
+  if (!window.NALMADA_KEY) { $('#root').innerHTML = '<div class="v"><div class="v-msg">관리자 설정이 아직 되어 있지 않습니다.</div></div>'; return; }
+  $('#root').innerHTML = `<div class="v"><div class="v-head"><div class="v-brand">CGN · 퐁당</div><div class="v-title">날마다 관리자</div></div>
+    <form class="v-body" id="login">
+      <input type="password" id="pw" placeholder="관리자 비밀번호" autocomplete="current-password" style="padding:12px;border:1px solid #ddd;border-radius:10px">
+      <button class="btn pri" type="submit">로그인</button>
+      <p class="note" id="lmsg"></p>
+    </form></div>`;
+  $('#pw').focus();
+  $('#login').onsubmit = async e => {
+    e.preventDefault();
+    $('#lmsg').textContent = '확인 중...';
+    try { await unlock($('#pw').value); }
+    catch(err){ $('#lmsg').textContent = '비밀번호가 맞지 않습니다.'; $('#pw').select(); return; }
+    const next = mondayOf(addDays(new Date(), 7));
+    week = loadWeek(store.get(LS+'last') || fmt(next));
+    renderEditor();
+  };
+}
+
+/* ---------- 시작 ---------- */
+(async function(){
+  const m = location.hash.match(/^#d=([\w.-]+)/);
+  if (!window.crypto || !crypto.subtle) {
+    $('#root').innerHTML = '<div class="v"><div class="v-msg">이 화면은 https 주소에서만 열 수 있습니다.</div></div>';
+    return;
+  }
+  if (m) {
+    let p = null;
+    try { p = await verifyCode(m[1]); } catch(e){}
+    if (p) return showDay(p);
+    $('#root').innerHTML = '<div class="v"><div class="v-msg">확인되지 않은 링크입니다.<br>CGN에서 보낸 링크 전체를 다시 열어 주세요.</div></div>';
+    return;
+  }
+  renderLogin();
+})();
+</script>
+</body>
+</html>
