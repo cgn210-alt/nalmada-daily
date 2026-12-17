@@ -79,6 +79,8 @@ for (let i = -1; i < 31; i++) {
   const date = x.toISOString().slice(0, 10), code = date.replace(/-/g, '');
   if (!days[code]) write(`${code}/index.html`, sharePage({ date, d: { items: [] } }, code));
 }
+// 공개 화면이 '가장 가까운 다음 날짜'를 찾을 수 있도록 저장된 날짜 목록을 둔다
+write('data/days.json', JSON.stringify(fs.readdirSync('data').map(f => f.slice(0, -5)).filter(c => /^\d{8}$/.test(c)).sort()) + '\n');
 const site = await get('nalmada/site');
 if (site) write('site.json', JSON.stringify({ cgn: String(site.cgn || '').trim(), fnd: String(site.fnd || '').trim() }) + '\n');
 console.log('바꾼 파일', changed);
