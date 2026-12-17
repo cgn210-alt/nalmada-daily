@@ -55,6 +55,7 @@ for (const [code, p] of Object.entries(days)) {
   const oldItems = old?.d?.items || [];
   const items = list(p.d.items).map((x, i) => {
     const it = { k: x.k || '', sr: x.sr || '', h: x.h || '', url: x.url || '' };
+    if (x.t) it.t = x.t;
     const o = oldItems[i];
     // 같은 링크면 이미 찾아 둔 재생 주소·썸네일을 그대로 쓴다
     if (o && (o.url === it.url || (o.from && o.from === it.url))) {

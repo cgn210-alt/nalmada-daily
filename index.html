@@ -64,6 +64,7 @@ svg{display:block}
 .card .sr{font-size:13px;color:var(--sub);margin-top:6px}
 .card .h{font-size:16.5px;font-weight:650;margin-top:3px;line-height:1.45;letter-spacing:-0.02em;color:var(--ink)}
 .card .sr + .h{margin-top:1px}
+.card .t{font-size:13.5px;color:var(--sub);margin-top:4px;line-height:1.5}
 .card .go{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center}
 .card .go svg{width:16px;height:16px}
 .card .thumb{position:relative;aspect-ratio:16/9;background:#EDE9E4 center/cover no-repeat}
@@ -241,8 +242,8 @@ function ytId(u){
   } catch(e){}
   return null;
 }
-// 하루 = 콘텐츠 항목 목록. 항목: k 콘텐츠명, h 제목, url 링크 (sr 작은 제목은 예전 자료에만 남아 있고 화면에는 쓰지 않음)
-const item = (k='', h='', sr='', url='') => ({k, sr, h, url});
+// 하루 = 콘텐츠 항목 목록. 항목: k 분류명, h 콘텐츠명, t 제목, url 링크 (sr 작은 제목은 예전 자료에만 남아 있고 화면에는 쓰지 않음)
+const item = (k='', h='', sr='', url='', t='') => ({k, sr, h, t, url});
 const defaultItems = () => [
   item('일일통독 · CGN과 함께', '오늘의 통독'),
   item('생명의 삶 · 영적 회복'),
@@ -340,11 +341,11 @@ function kakaoExternal(u){
   try { if (/(^|\.)(fondant\.kr|fnd\.my)$/.test(new URL(u).hostname)) return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u); } catch(e){}
   return null;
 }
-function card({k, sr, h, url, thumb, cls='', go=''}){
+function card({k, sr, h, t, url, thumb, cls='', go=''}){
   const u = safeUrl(url), ext = u && kakaoExternal(u);
   const arrow = cls === 'support' ? `<span class="go">${esc(go)}${ICON.right}</span>` : `<span class="go">${ICON.right}</span>`;
   const inner = `${thumb && u ? `<div class="thumb" style="background-image:url('${esc(thumb)}')"><span class="play">${ICON.play}</span></div>` : ''}
-    <div class="row1"><div class="txt"><div class="k">${esc(k)}</div>${sr ? `<div class="sr">${esc(sr)}</div>` : ''}<div class="h">${esc(h)}</div></div>
+    <div class="row1"><div class="txt"><div class="k">${esc(k)}</div>${sr ? `<div class="sr">${esc(sr)}</div>` : ''}<div class="h">${esc(h)}</div>${t ? `<div class="t">${esc(t)}</div>` : ''}</div>
     ${u ? arrow : '<span class="soon">준비 중</span>'}</div>`;
   return u ? `<a class="card ${cls}" href="${esc(ext || u)}"${ext ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>`
            : `<div class="card empty ${cls}">${inner}</div>`;
@@ -353,7 +354,7 @@ function itemCard(x){
   const yt = ytId(x.url), url = fondantPlay(x.url);
   // 퐁당 썸네일은 저장 뒤 GitHub 자동 작업이 넣어 준다(thumbFor 가 지금 링크와 같을 때만 쓴다)
   const fthumb = x.thumb && x.thumbFor && fondantPlay(x.thumbFor) === url ? x.thumb : null;
-  return card({ k: x.k, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url,
+  return card({ k: x.k, t: x.t, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url,
     thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : fthumb });
 }
 function heroHtml(date){
@@ -391,7 +392,7 @@ const DB = (window.FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL) || '';
 const lc = s => String(s || '').trim().toLowerCase();
 const ekey = e => lc(e).replace(/\./g, ',');   // Firebase 키에는 점을 쓸 수 없어 쉼표로 바꾼다
 let db = null, me = null, isMaster = false, dirty = false;
-const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || (x.h && x.h !== '오늘의 통독'));
+const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || x.t || (x.h && x.h !== '오늘의 통독'));
 async function fbGet(path){
   const r = await fetch(`${DB}/${path}.json?t=${Date.now()}`, {cache:'no-store'});
   if (!r.ok) throw new Error(r.status);
@@ -405,7 +406,7 @@ async function staticDay(date){
 function sameDay(fb, st){
   if (!st || !st.d || (st.sup || '') !== (fb.sup || '')) return false;
   const a = normDay(fb.d).items, b = normDay(st.d).items;
-  return a.length === b.length && a.every((x, i) => x.k === b[i].k && x.h === b[i].h && (x.url === b[i].url || x.url === b[i].from));
+  return a.length === b.length && a.every((x, i) => x.k === b[i].k && x.h === b[i].h && (x.t || '') === (b[i].t || '') && (x.url === b[i].url || x.url === b[i].from));
 }
 async function fetchDay(date){
   const [fb, st] = await Promise.all([
@@ -461,7 +462,8 @@ function itemsHtml(i){
   return week.days[i].items.map((x, j) => `<div class="itm">
       <div class="itm-h"><b><i>${j+1}</i>콘텐츠 항목</b><button class="lnk" data-del="${i}:${j}">삭제</button></div>
       <div class="grid">
-        ${field('콘텐츠명', i, j, 'k', '예: 퐁당 · 복음에 빠지다')}${field('제목', i, j, 'h')}
+        ${field('분류명', i, j, 'k', '예: 퐁당 · 복음에 빠지다')}${field('콘텐츠명', i, j, 'h')}
+        ${field('제목', i, j, 't', '', true)}
         ${field('링크', i, j, 'url', 'https://...', true)}
       </div>
     </div>`).join('') + `<button class="add" data-add="${i}">+ 항목 추가</button>`;
@@ -588,7 +590,7 @@ function bindEditor(){
   });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     const [i, j] = b.dataset.del.split(':').map(Number), x = week.days[i].items[j];
-    if ((x.url || x.h) && !confirm(`${dayLabel(i)} 항목 ${j+1}을 삭제할까요?`)) return;
+    if ((x.url || x.h || x.t) && !confirm(`${dayLabel(i)} 항목 ${j+1}을 삭제할까요?`)) return;
     week.days[i].items.splice(j, 1); sel = i; saveWeek(); setDirty(true); renderEditor();
   });
   ['cgn','fnd'].forEach(k => { $('#an'+k).oninput = e => { SITE[k] = e.target.value.replace(/[^0-9]/g,''); if (e.target.value !== SITE[k]) e.target.value = SITE[k]; renderPreview(); setDirty(true); }; });
