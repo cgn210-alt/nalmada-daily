@@ -251,9 +251,20 @@ function ytId(u){
 const item = (k='', h='', sr='', url='', t='') => ({k, sr, h, t, url});
 const defaultItems = () => [
   item('일일통독 · CGN과 함께', '오늘의 통독'),
-  item('생명의 삶 · 영적 회복'),
+  item('생명의 삶 · 영적 회복', '생명의 삶 큐티'),
   item('퐁당 · 복음에 빠지다'),
 ];
+// 성경통독 일차 = 그해의 몇째 날(2026-12-17 = 351일차, 12-31 = 365일차)
+const readingDay = date => { const [y,m,d] = String(date).split('-').map(Number); return Math.round((Date.UTC(y,m-1,d) - Date.UTC(y,0,1)) / 864e5) + 1; };
+// 비어 있는 기본 콘텐츠명을 채운다: 일일통독은 "OO일차", 생명의 삶은 "생명의 삶 큐티"
+function withDefaults(items, date){
+  return items.map(x => {
+    const k = x.k || '';
+    if (k.startsWith('일일통독') && (!x.h || x.h === '오늘의 통독' || /^(O+|0+|ㅇ+)?일차$/i.test(x.h.trim())) && date) return {...x, h: readingDay(date) + '일차'};
+    if (k.startsWith('생명의 삶') && !x.h) return {...x, h: '생명의 삶 큐티'};
+    return x;
+  });
+}
 const blankDay = () => ({ items: defaultItems() });
 // 예전 형식(b,l,lt,s,t,f)으로 저장된 날을 항목 목록으로 바꾼다
 function normDay(d){
@@ -289,7 +300,7 @@ function cleanUrl(u){
   if (!x.search) out = out.replace(/\?$/, '');
   return out;
 }
-const blankWeek = start => ({ v:1, start, sup:DEFAULT_SUPPORT, days:Array.from({length:7}, blankDay) });
+const blankWeek = start => ({ v:1, start, sup:DEFAULT_SUPPORT, days:Array.from({length:7}, (_, i) => ({ items: withDefaults(defaultItems(), fmt(addDays(parseDate(start), i))) })) });
 
 /* ---------- 링크용 인코딩 ---------- */
 function b64u(bytes){ let s=''; for (let i=0;i<bytes.length;i+=0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -386,7 +397,8 @@ function renderDay(root, p){
 }
 function showDay(p){
   document.title = '날마다 · ' + dateText(p.date);
-  renderDay($('#root'), p);
+  const nd = normDay(p.d);
+  renderDay($('#root'), {...p, d: {...nd, items: withDefaults(nd.items, p.date)}});
 }
 
 /* ---------- 저장 (앱 모음 Firebase의 nalmada 경로) ----------
@@ -399,7 +411,7 @@ const DB = (window.FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL) || '';
 const lc = s => String(s || '').trim().toLowerCase();
 const ekey = e => lc(e).replace(/\./g, ',');   // Firebase 키에는 점을 쓸 수 없어 쉼표로 바꾼다
 let db = null, me = null, isMaster = false, dirty = false;
-const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || x.t || (x.h && x.h !== '오늘의 통독'));
+const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || x.t || (x.h && x.h !== '오늘의 통독' && x.h !== '생명의 삶 큐티' && !/^(\d+|O+|0+|ㅇ+)?일차$/i.test(x.h.trim())));
 async function fbGet(path){
   const r = await fetch(`${DB}/${path}.json?t=${Date.now()}`, {cache:'no-store'});
   if (!r.ok) throw new Error(r.status);
@@ -453,6 +465,7 @@ async function openWeek(start){
   const sup = store.get(LS+'sup'); if (sup) week.sup = sup;
   $('#root').innerHTML = `<div class="login"><p class="note">${esc(rangeText(week))} 내용을 불러오는 중…</p></div>`;
   await fillFromSite(week);
+  week.days = week.days.map((d, i) => ({...d, items: withDefaults(normDay(d).items, fmt(addDays(parseDate(start), i)))}));
   dirty = false; saveWeek(); renderEditor();
 }
 function saveWeek(){
