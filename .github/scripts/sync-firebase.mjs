@@ -2,6 +2,7 @@
 // - data/YYYYMMDD.json : 그날 내용(퐁당 썸네일·짧은 주소 풀이는 resolve-fnd.mjs 가 이어서 채움)
 // - YYYYMMDD/index.html : 카톡 미리보기용 날짜별 페이지(열면 그날 화면으로 넘어감)
 // - site.json : 주년 표기
+// 날짜별 썸네일 og/YYYYMMDD.png 는 day-image.py 가 만들고, 있으면 미리보기 그림으로 쓴다.
 // 읽기는 공개라 로그인 없이 가져온다. GitHub Actions에서 15분마다 돈다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,9 @@ const write = (f, s) => { if (read(f) === s) return; fs.mkdirSync(path.dirname(f
 function sharePage(p, code) {
   const [y, m, d] = p.date.split('-').map(Number), x = new Date(y, m - 1, d), n = DAYS[(x.getDay() + 6) % 7];
   const title = `날마다 · ${m}월 ${d}일 ${n}${n === '주일' ? '' : '요일'}`;
-  const desc = list(p.d.items).map(it => it.h || it.k).filter(Boolean).join(' · ') || '오늘의 복음 콘텐츠';
+  // 카톡은 처음 올린 때의 미리보기를 오래 기억하므로, 나중에 채우는 항목과 상관없이 늘 같은 설명을 쓴다
+  const desc = '일일통독 · 생명의 삶 · 퐁당';
+  const img = fs.existsSync(`og/${code}.png`) ? `og/${code}.png` : OG_IMAGE;
   const go = `${BASE}?d=${code}`;
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -37,7 +40,7 @@ function sharePage(p, code) {
 <meta property="og:url" content="${esc(BASE + code + '/')}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${esc(BASE + OG_IMAGE)}">
+<meta property="og:image" content="${esc(BASE + img)}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">

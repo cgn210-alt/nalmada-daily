@@ -15,10 +15,29 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node .github/scripts/sync-firebase.mjs
+      - name: 날짜별 썸네일이 빠진 날 찾기
+        id: need
+        run: |
+          n=0
+          for f in data/[0-9]*.json; do c=$(basename "$f" .json); [ -f "og/$c.png" ] || n=$((n+1)); done
+          echo "missing=$n" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.need.outputs.missing != '0'
+        with: { path: .fonts, key: noto-sans-kr-v1 }
+      - name: 날짜별 썸네일 만들기
+        if: steps.need.outputs.missing != '0'
+        run: |
+          mkdir -p .fonts
+          for w in Bold Medium; do
+            [ -f ".fonts/NotoSansKR-$w.otf" ] || curl -fsSL -o ".fonts/NotoSansKR-$w.otf" "https://github.com/notofonts/noto-cjk/raw/main/Sans/SubsetOTF/KR/NotoSansKR-$w.otf"
+          done
+          pip install -q pillow
+          python .github/scripts/day-image.py .fonts
+          node .github/scripts/sync-firebase.mjs
       - run: node .github/scripts/resolve-fnd.mjs
       - name: 바뀐 것이 있으면 저장
         run: |
-          git add -A data site.json
+          git add -A data site.json og
           git add -A -- '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' 2>/dev/null || true
           if git diff --cached --quiet; then echo "바꿀 것 없음"; exit 0; fi
           git config user.name "github-actions[bot]"

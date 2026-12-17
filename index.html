@@ -174,6 +174,8 @@ details.day .in{padding:4px 18px 18px;border-top:1px solid var(--line)}
 .lrow + .lrow{border-top:1px solid #F3F0EC}
 .lrow span{font-weight:600;color:var(--ink2)}
 .lrow.today span{color:var(--accent-ink)}
+.lrow .rdy{display:block;font-style:normal;font-size:11px;font-weight:500;color:var(--mute);margin-top:1px}
+.lrow .rdy.ok{color:#0d9488}
 .pv{position:sticky;top:76px;align-self:start}
 .pv .lbl{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--sub);margin:0 0 10px 4px}
 .pv .lbl::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
@@ -518,10 +520,10 @@ function renderEditor(){
         <div class="acts"><button class="btn pri lg" id="pub">사이트에 저장</button></div>
         <p class="note" id="savemsg"></p>
       </div>
-      <div class="box"><div class="box-h"><h2>보낼 링크</h2><span>카톡에 붙여 넣으면 썸네일과 함께 보입니다</span></div>
+      <div class="box"><div class="box-h"><h2>보낼 링크</h2><span>카톡에 붙여 넣으면 그날 날짜 썸네일과 함께 보입니다</span></div>
         <div class="lrow today"><span>항상 오늘</span><input class="inp" readonly id="lktoday" value="${esc(siteBase())}"><button class="btn sm" id="cptoday" data-i="today">복사</button><button class="btn sm" data-open="today">열기</button></div>
-        ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input class="inp" readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn sm" id="cp${i}" data-i="${i}">복사</button><button class="btn sm" data-open="${i}">열기</button></div>`).join('')}
-        <p class="note">저장하면 바로 링크에 반영됩니다. 다만 카톡 미리보기(날짜·제목)가 붙는 날짜별 페이지는 저장 뒤 15분 안에 만들어지니, 그 뒤에 카톡방에 올려 주세요. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
+        ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}<em class="rdy" id="rd${i}"></em></span><input class="inp" readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn sm" id="cp${i}" data-i="${i}">복사</button><button class="btn sm" data-open="${i}">열기</button></div>`).join('')}
+        <p class="note">저장하면 바로 링크에 반영됩니다. 다만 날짜 썸네일이 붙는 날짜별 페이지는 저장 뒤 15분 안에 만들어지니, 날짜 옆에 "카톡 준비됨"이 보인 뒤에 올려 주세요. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div style="margin-top:14px"><button class="btn sm" id="clr">이번 주 비우기</button></div>
       </div>
       ${adminBox()}
@@ -616,6 +618,22 @@ function bindEditor(){
     const sup = week.sup; week = blankWeek(week.start); week.sup = sup; sel = 0; saveWeek(); setDirty(true); renderEditor();
   };
   bindAdmins();
+  checkReady();
+}
+
+// 날짜별 카톡 페이지(썸네일 포함)가 사이트에 올라왔는지 확인해 날짜 옆에 표시한다
+async function checkReady(){
+  const ws = week.start;
+  await Promise.all(DAYS.map(async (n, i) => {
+    const el = $('#rd'+i); if (!el) return;
+    if (isBlank(week.days[i])) { el.textContent = ''; return; }
+    const code = ymd(fmt(addDays(parseDate(ws), i)));
+    let ok = false;
+    try { const r = await fetch(dayLink(i) + '?t=' + Date.now(), {cache:'no-store'}); ok = r.ok && (await r.text()).includes('og/' + code + '.png'); } catch(e){}
+    if (week.start !== ws || !$('#rd'+i)) return;
+    el.textContent = ok ? '카톡 준비됨' : '준비 중'; el.className = 'rdy' + (ok ? ' ok' : '');
+    el.title = ok ? '날짜 썸네일이 붙습니다' : '저장 뒤 15분 안에 준비됩니다';
+  }));
 }
 
 /* ---------- 관리자 로그인 (구글 계정) ---------- */
