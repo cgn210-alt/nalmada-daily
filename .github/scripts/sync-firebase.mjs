@@ -2,8 +2,8 @@
 // - data/YYYYMMDD.json : 그날 내용(퐁당 썸네일·짧은 주소 풀이는 resolve-fnd.mjs 가 이어서 채움)
 // - YYYYMMDD/index.html : 카톡 미리보기용 날짜별 페이지(열면 그날 화면으로 넘어감)
 // - site.json : 주년 표기
-// 날짜별 썸네일 og/YYYYMMDD.png 는 day-image.py 가 만들고, 있으면 미리보기 그림으로 쓴다.
-// 읽기는 공개라 로그인 없이 가져온다. GitHub Actions에서 15분마다 돈다.
+// 날짜별 썸네일 og/YYYYMMDD.jpg 는 day-image.py 가 만들고, 있으면 미리보기 그림으로 쓴다.
+// 읽기는 공개라 로그인 없이 가져온다. GitHub Actions에서 5분마다 돈다.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,7 +30,7 @@ function sharePage(p, code) {
   const title = `날마다 · ${m}월 ${d}일 ${n}${n === '주일' ? '' : '요일'}`;
   // 카톡은 처음 올린 때의 미리보기를 오래 기억하므로, 나중에 채우는 항목과 상관없이 늘 같은 설명을 쓴다
   const desc = '일일통독 · 생명의 삶 · 퐁당';
-  const img = fs.existsSync(`og/${code}.png`) ? `og/${code}.png` : OG_IMAGE;
+  const img = fs.existsSync(`og/${code}.jpg`) ? `og/${code}.jpg` : OG_IMAGE;
   const go = `${BASE}?d=${code}`;
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -70,6 +70,14 @@ for (const [code, p] of Object.entries(days)) {
   const out = { v: 3, date: p.date, sup: p.sup || '', d: { items } };
   write(file, JSON.stringify(out) + '\n');
   write(`${code}/index.html`, sharePage(out, code));
+}
+// 날짜별 카톡 페이지는 내용과 상관없이 같으므로, 오늘부터 앞으로 31일치를 미리 만들어 둔다
+// (관리자가 저장하기 전에 링크를 올려도 날짜 썸네일이 붙는다)
+const kst = new Date(Date.now() + 9 * 3600e3);
+for (let i = -1; i < 31; i++) {
+  const x = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + i));
+  const date = x.toISOString().slice(0, 10), code = date.replace(/-/g, '');
+  if (!days[code]) write(`${code}/index.html`, sharePage({ date, d: { items: [] } }, code));
 }
 const site = await get('nalmada/site');
 if (site) write('site.json', JSON.stringify({ cgn: String(site.cgn || '').trim(), fnd: String(site.fnd || '').trim() }) + '\n');

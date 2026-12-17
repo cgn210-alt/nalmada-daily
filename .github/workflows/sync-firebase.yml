@@ -1,7 +1,7 @@
 name: 날마다 콘텐츠 가져오기(Firebase → 사이트)
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,9 +18,7 @@ jobs:
       - name: 날짜별 썸네일이 빠진 날 찾기
         id: need
         run: |
-          n=0
-          for f in data/[0-9]*.json; do c=$(basename "$f" .json); [ -f "og/$c.png" ] || n=$((n+1)); done
-          echo "missing=$n" >> "$GITHUB_OUTPUT"
+          echo "missing=$(python3 .github/scripts/day-image.py --count)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: steps.need.outputs.missing != '0'
         with: { path: .fonts, key: noto-sans-kr-v1 }

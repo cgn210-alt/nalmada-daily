@@ -354,8 +354,10 @@ function card({k, sr, h, t, url, thumb, cls='', go=''}){
 }
 function itemCard(x){
   const yt = ytId(x.url), url = fondantPlay(x.url);
-  // 퐁당 썸네일은 저장 뒤 GitHub 자동 작업이 넣어 준다(thumbFor 가 지금 링크와 같을 때만 쓴다)
-  const fthumb = x.thumb && x.thumbFor && fondantPlay(x.thumbFor) === url ? x.thumb : null;
+  // 퐁당 썸네일은 저장 뒤 GitHub 자동 작업이 넣어 준다(thumbFor 가 지금 링크와 같을 때만 쓴다).
+  // 그 전에도 바로 재생 카드로 보이도록 퐁당 기본 그림을 쓴다.
+  let fthumb = x.thumb && x.thumbFor && fondantPlay(x.thumbFor) === url ? x.thumb : null;
+  if (!fthumb && !yt) { try { if (/(^|\.)(fondant\.kr|fnd\.my)$/.test(new URL(url).hostname)) fthumb = 'fondant-thumb.jpg'; } catch(e){} }
   return card({ k: x.k, t: x.t, h: x.h || (x.k || '').split('·')[0].trim() || '콘텐츠', url,
     thumb: yt ? `https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg` : fthumb });
 }
@@ -386,7 +388,7 @@ function showDay(p){
 
 /* ---------- 저장 (앱 모음 Firebase의 nalmada 경로) ----------
    관리자가 저장하면 Firebase에 바로 들어가 링크에 곧바로 보인다.
-   GitHub 자동 작업이 15분마다 Firebase 내용을 data/*.json(퐁당 썸네일 포함)과
+   GitHub 자동 작업이 5분마다 Firebase 내용을 data/*.json(퐁당 썸네일 포함)과
    날짜별 카톡 미리보기 페이지(…/20261221/)로 옮겨 둔다. */
 const ymd = s => s.replace(/-/g, '');
 const siteBase = () => location.origin + location.pathname;
@@ -523,7 +525,7 @@ function renderEditor(){
       <div class="box"><div class="box-h"><h2>보낼 링크</h2><span>카톡에 붙여 넣으면 그날 날짜 썸네일과 함께 보입니다</span></div>
         <div class="lrow today"><span>항상 오늘</span><input class="inp" readonly id="lktoday" value="${esc(siteBase())}"><button class="btn sm" id="cptoday" data-i="today">복사</button><button class="btn sm" data-open="today">열기</button></div>
         ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}<em class="rdy" id="rd${i}"></em></span><input class="inp" readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn sm" id="cp${i}" data-i="${i}">복사</button><button class="btn sm" data-open="${i}">열기</button></div>`).join('')}
-        <p class="note">저장하면 바로 링크에 반영됩니다. 다만 날짜 썸네일이 붙는 날짜별 페이지는 저장 뒤 15분 안에 만들어지니, 날짜 옆에 "카톡 준비됨"이 보인 뒤에 올려 주세요. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
+        <p class="note">저장하면 바로 링크에 반영되고 바로 재생됩니다. 날짜 썸네일이 붙는 날짜별 페이지는 앞으로 한 달치가 미리 만들어져 있어, 저장 전에도 바로 카톡에 올릴 수 있습니다(날짜 옆 "카톡 준비됨"). 퐁당 회차 썸네일은 저장 뒤 5~15분 안에 채워지고, 그 전에는 퐁당 기본 그림이 보입니다. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div style="margin-top:14px"><button class="btn sm" id="clr">이번 주 비우기</button></div>
       </div>
       ${adminBox()}
@@ -602,7 +604,7 @@ function bindEditor(){
     const bad = document.querySelectorAll('input.bad').length;
     if (bad && !confirm(`주소 형식이 맞지 않는 칸이 ${bad}개 있습니다. 그래도 저장할까요?`)) return;
     setMsg('저장 중...'); $('#pub').disabled = true;
-    try { const n = await publishWeek(); dirty = false; setMsg(`${n}일치를 저장했습니다. 링크에 바로 보이며, 카톡 미리보기 페이지는 15분 안에 만들어집니다.`, 'ok'); }
+    try { const n = await publishWeek(); dirty = false; setMsg(`${n}일치를 저장했습니다. 링크에 바로 보이고 바로 재생됩니다. 퐁당 회차 썸네일은 5~15분 안에 채워집니다.`, 'ok'); }
     catch(e){ setMsg('저장하지 못했습니다: ' + e.message, 'err'); }
     $('#pub').disabled = false;
   };
@@ -626,13 +628,12 @@ async function checkReady(){
   const ws = week.start;
   await Promise.all(DAYS.map(async (n, i) => {
     const el = $('#rd'+i); if (!el) return;
-    if (isBlank(week.days[i])) { el.textContent = ''; return; }
     const code = ymd(fmt(addDays(parseDate(ws), i)));
     let ok = false;
-    try { const r = await fetch(dayLink(i) + '?t=' + Date.now(), {cache:'no-store'}); ok = r.ok && (await r.text()).includes('og/' + code + '.png'); } catch(e){}
+    try { const r = await fetch(dayLink(i) + '?t=' + Date.now(), {cache:'no-store'}); ok = r.ok && (await r.text()).includes('og/' + code + '.jpg'); } catch(e){}
     if (week.start !== ws || !$('#rd'+i)) return;
     el.textContent = ok ? '카톡 준비됨' : '준비 중'; el.className = 'rdy' + (ok ? ' ok' : '');
-    el.title = ok ? '날짜 썸네일이 붙습니다' : '저장 뒤 15분 안에 준비됩니다';
+    el.title = ok ? '날짜 썸네일이 붙습니다' : '아직 사이트에 올라오지 않았습니다(5분마다 자동으로 만듦)';
   }));
 }
 

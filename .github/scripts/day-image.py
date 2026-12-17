@@ -1,8 +1,8 @@
-# 날짜별 카톡 썸네일(og/YYYYMMDD.png)을 만든다.
+# 날짜별 카톡 썸네일(og/YYYYMMDD.jpg)을 만든다.
 # 사용법: python day-image.py <폰트 폴더>
-# data/*.json 이 있는 날 중 og/ 에 그림이 없는 날만 만든다.
+# data/*.json 이 있는 날과 오늘부터 앞으로 AHEAD일 중 og/ 에 그림이 없는 날만 만든다.
+# python day-image.py --count : 만들 그림 수만 출력(Pillow 없이 돈다)
 import sys, os, glob, datetime
-from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FONTS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '.fonts')
@@ -10,9 +10,27 @@ BOLD = os.path.join(FONTS, 'NotoSansKR-Bold.otf')
 MED = os.path.join(FONTS, 'NotoSansKR-Medium.otf')
 WD = ['월', '화', '수', '목', '금', '토', '주일']
 INK = (59, 110, 214)  # 오늘 요일 동그라미 안 글자색
+AHEAD = 31
+
+
+def codes():
+    out = set()
+    for p in glob.glob(os.path.join(ROOT, 'data', '*.json')):
+        c = os.path.basename(p)[:-5]
+        if len(c) == 8 and c.isdigit():
+            out.add(c)
+    today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).date()  # 한국 시각
+    for i in range(-1, AHEAD):
+        out.add((today + datetime.timedelta(days=i)).strftime('%Y%m%d'))
+    return sorted(out)
+
+
+def missing():
+    return [c for c in codes() if not os.path.exists(os.path.join(ROOT, 'og', c + '.jpg'))]
 
 
 def font(path, size):
+    from PIL import ImageFont
     return ImageFont.truetype(path, size)
 
 
@@ -22,6 +40,7 @@ def center(d, y, text, f, fill=(255, 255, 255)):
 
 
 def make(code, out):
+    from PIL import Image, ImageDraw
     day = datetime.date(int(code[:4]), int(code[4:6]), int(code[6:]))
     wi = day.weekday()  # 월=0 … 일=6
     im = Image.open(os.path.join(ROOT, 'og-day-base.png')).convert('RGBA')
@@ -52,27 +71,23 @@ def make(code, out):
     c(545, '일일통독   ·   생명의 삶   ·   퐁당', font(MED, 32 * S), (255, 255, 255, 235))
     lay = lay.resize((1200, 630), Image.LANCZOS)
     im.alpha_composite(lay)
-    im.convert('RGB').save(out, optimize=True)
+    im.convert('RGB').save(out, quality=88, optimize=True, progressive=True)
 
 
 def main():
     os.makedirs(os.path.join(ROOT, 'og'), exist_ok=True)
     made = 0
-    for p in sorted(glob.glob(os.path.join(ROOT, 'data', '*.json'))):
-        code = os.path.basename(p)[:-5]
-        if not (len(code) == 8 and code.isdigit()):
-            continue
-        out = os.path.join(ROOT, 'og', code + '.png')
-        if os.path.exists(out):
-            continue
-        make(code, out)
+    for code in missing():
+        make(code, os.path.join(ROOT, 'og', code + '.jpg'))
         made += 1
         print('썸네일', code)
     print('새 썸네일', made, '개')
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 2:  # 시험용: python day-image.py <폰트 폴더> <날짜> <저장 파일>
+    if sys.argv[1:2] == ['--count']:
+        print(len(missing()))
+    elif len(sys.argv) > 2:  # 시험용: python day-image.py <폰트 폴더> <날짜> <저장 파일>
         make(sys.argv[2], sys.argv[3])
     else:
         main()
