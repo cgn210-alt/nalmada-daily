@@ -256,12 +256,32 @@ const defaultItems = () => [
 ];
 // 성경통독 일차 = 그해의 몇째 날(2026-12-17 = 351일차, 12-31 = 365일차)
 const readingDay = date => { const [y,m,d] = String(date).split('-').map(Number); return Math.round((Date.UTC(y,m-1,d) - Date.UTC(y,0,1)) / 864e5) + 1; };
-// 비어 있는 기본 콘텐츠명을 채운다: 일일통독은 "OO일차", 생명의 삶은 "생명의 삶 큐티"
+// 퐁당 요일별 시리즈: 기준 날짜의 편수에서 한 주마다 1편씩 늘어난다(n 이 없으면 편수 없이 이름만)
+const FONDANT_SERIES = [
+  { name: '하늘빛향기', base: '2026-12-28', n: 51 },   // 월
+  { name: '레디온',     base: '2026-12-29', n: 216 },  // 화
+  { name: 'RE바이블',   base: '2026-12-30', n: 53 },   // 수
+  { name: '휴먼네컷',   base: '2026-12-31', n: 75 },   // 목
+  { name: '비전특강',   base: '2027-01-01', n: 714 },  // 금
+  { name: '갓툰',       base: '2027-01-02', n: 53 },   // 토
+  { name: '힐링보이스' },                               // 주일
+];
+const FONDANT_AUTO = new RegExp('^(' + FONDANT_SERIES.map(s => s.name).join('|') + ')( (\\d+|0+|O+)편)?$', 'i');
+function fondantName(date){
+  const [y,m,d] = String(date).split('-').map(Number), t = Date.UTC(y,m-1,d);
+  const s = FONDANT_SERIES[(new Date(t).getUTCDay() + 6) % 7];
+  if (!s.n) return s.name;
+  const [by,bm,bd] = s.base.split('-').map(Number);
+  const n = s.n + Math.floor(Math.round((t - Date.UTC(by,bm-1,bd)) / 864e5) / 7);
+  return n >= 1 ? `${s.name} ${n}편` : s.name;
+}
+// 비어 있는 기본 콘텐츠명을 채운다: 일일통독은 "OO일차", 생명의 삶은 "생명의 삶 큐티", 퐁당은 요일별 시리즈와 편수
 function withDefaults(items, date){
   return items.map(x => {
     const k = x.k || '';
     if (k.startsWith('일일통독') && (!x.h || x.h === '오늘의 통독' || /^(O+|0+|ㅇ+)?일차$/i.test(x.h.trim())) && date) return {...x, h: readingDay(date) + '일차'};
     if (k.startsWith('생명의 삶') && !x.h) return {...x, h: '생명의 삶 큐티'};
+    if (k.startsWith('퐁당') && date && (!x.h || /(0+|O+)편$/i.test(x.h.trim()))) return {...x, h: fondantName(date)};
     return x;
   });
 }
@@ -411,7 +431,7 @@ const DB = (window.FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL) || '';
 const lc = s => String(s || '').trim().toLowerCase();
 const ekey = e => lc(e).replace(/\./g, ',');   // Firebase 키에는 점을 쓸 수 없어 쉼표로 바꾼다
 let db = null, me = null, isMaster = false, dirty = false;
-const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || x.t || (x.h && x.h !== '오늘의 통독' && x.h !== '생명의 삶 큐티' && !/^(\d+|O+|0+|ㅇ+)?일차$/i.test(x.h.trim())));
+const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || x.t || (x.h && x.h !== '오늘의 통독' && x.h !== '생명의 삶 큐티' && !FONDANT_AUTO.test(x.h.trim()) && !/^(\d+|O+|0+|ㅇ+)?일차$/i.test(x.h.trim())));
 async function fbGet(path){
   const r = await fetch(`${DB}/${path}.json?t=${Date.now()}`, {cache:'no-store'});
   if (!r.ok) throw new Error(r.status);
