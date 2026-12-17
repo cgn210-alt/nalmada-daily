@@ -26,6 +26,8 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 html{overflow-x:clip}
+/* 휴대폰처럼 화면이 좁으면 오른쪽 위 주황 빛이 화면 밖으로 나가 좌우로 흔들리므로 화면 안에서 자른다(카카오톡 안 브라우저 등은 clip 을 몰라서) */
+@media (max-width:620px){.v{overflow:hidden}}
 body{font-family:var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.5;letter-spacing:-0.01em;word-break:keep-all}
 button,input{font:inherit;letter-spacing:inherit}
 a{color:inherit}
