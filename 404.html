@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>날마다</title>
+<script>
+// 날짜별 페이지(…/20261221/)가 아직 만들어지지 않았으면(저장 뒤 15분 안) 그날 화면으로 바로 넘긴다
+(function () {
+  var m = location.pathname.match(/\/nalmada-daily\/(\d{8})\/?$/);
+  location.replace('/nalmada-daily/' + (m ? '?d=' + m[1] : ''));
+})();
+</script>
+</head><body><a href="/nalmada-daily/">날마다</a></body></html>

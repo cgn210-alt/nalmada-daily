@@ -165,6 +165,10 @@ details.day .in{padding:4px 18px 18px;border-top:1px solid var(--line)}
 .gh .ok{width:8px;height:8px;border-radius:50%;background:#2EB067;box-shadow:0 0 0 3px rgba(46,176,103,.15)}
 .gh a{color:var(--sub)}
 .gh-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px}
+.adrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+.adrow span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ad-top .who{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--sub)}
+@media(max-width:560px){.ad-top .who span{display:none}}
 .lrow{display:grid;grid-template-columns:86px 1fr auto auto;gap:8px;align-items:center;padding:6px 0;font-size:13px}
 .lrow + .lrow{border-top:1px solid #F3F0EC}
 .lrow span{font-weight:600;color:var(--ink2)}
@@ -193,6 +197,7 @@ details.day .in{padding:4px 18px 18px;border-top:1px solid var(--line)}
 <body>
 <div id="root"></div>
 <script src="admin-key.js"></script>
+<script src="https://cgn210-alt.github.io/firebase-config.js?v=2"></script>
 <script id="app">
 const DAYS = ['월','화','수','목','금','토','주일'];
 // 사이트 공통 설정(site.json): 주년 표기 등 해마다 바꾸는 값
@@ -299,23 +304,9 @@ async function decodeData(code){
   }
   return JSON.parse(new TextDecoder().decode(bytes));
 }
-/* ---------- 관리자 서명 ----------
-   관리자 비밀번호로 잠긴 서명 키(admin-key.js)로 링크에 서명하고,
-   사용자 화면은 공개 키로 서명을 확인한 링크만 보여 준다. */
+/* ---------- 예전 긴 링크(#d=...) 확인 ----------
+   예전에는 관리자 비밀번호로 서명한 긴 링크를 보냈다. 그 링크도 계속 열리도록 공개 키로 확인만 한다. */
 const fromB64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
-let signKey = null;
-async function unlock(pw){
-  const K = window.NALMADA_KEY;
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-  const aes = await crypto.subtle.deriveKey({name:'PBKDF2', salt:fromB64(K.salt), iterations:K.iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
-  const pkcs8 = await crypto.subtle.decrypt({name:'AES-GCM', iv:fromB64(K.iv)}, aes, fromB64(K.ct)); // 비밀번호가 틀리면 여기서 실패
-  signKey = await crypto.subtle.importKey('pkcs8', pkcs8, {name:'ECDSA', namedCurve:'P-256'}, false, ['sign']);
-}
-async function signedCode(obj){
-  const code = await encodeData(obj);
-  const sig = await crypto.subtle.sign({name:'ECDSA', hash:'SHA-256'}, signKey, new TextEncoder().encode(code));
-  return code + '.' + b64u(new Uint8Array(sig));
-}
 async function verifyCode(str){
   const [code, sig] = str.split('.');
   if (!code || !sig || !window.NALMADA_KEY) return null;
@@ -390,116 +381,73 @@ function showDay(p){
   renderDay($('#root'), p);
 }
 
-/* ---------- 사이트 저장 (GitHub) ---------- */
-const REPO = 'cgn210-alt/nalmada-daily', BRANCH = 'main';
+/* ---------- 저장 (앱 모음 Firebase의 nalmada 경로) ----------
+   관리자가 저장하면 Firebase에 바로 들어가 링크에 곧바로 보인다.
+   GitHub 자동 작업이 15분마다 Firebase 내용을 data/*.json(퐁당 썸네일 포함)과
+   날짜별 카톡 미리보기 페이지(…/20261221/)로 옮겨 둔다. */
 const ymd = s => s.replace(/-/g, '');
 const siteBase = () => location.origin + location.pathname;
-const toB64 = u8 => { let s=''; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s); };
-let adminPw = null, ghToken = null, dirty = false;
-
-// GitHub 토큰은 관리자 비밀번호로 잠가서 이 브라우저에만 보관한다
-async function pwKey(pw, salt){
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:200000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
-}
-async function storeToken(token){
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, await pwKey(adminPw, salt), new TextEncoder().encode(token)));
-  store.set(LS+'gh', JSON.stringify({salt:toB64(salt), iv:toB64(iv), ct:toB64(ct)}));
-}
-async function readToken(){
-  try {
-    const t = JSON.parse(store.get(LS+'gh') || 'null'); if (!t) return null;
-    const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:fromB64(t.iv)}, await pwKey(adminPw, fromB64(t.salt)), fromB64(t.ct));
-    return new TextDecoder().decode(pt);
-  } catch(e){ return null; }
-}
-async function gh(path, opt={}){
-  const r = await fetch('https://api.github.com' + path, {...opt, headers:{
-    Authorization:'Bearer ' + ghToken, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28',
-    ...(opt.body ? {'Content-Type':'application/json'} : {})}});
-  if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 200));
+const DB = (window.FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL) || '';
+const lc = s => String(s || '').trim().toLowerCase();
+const ekey = e => lc(e).replace(/\./g, ',');   // Firebase 키에는 점을 쓸 수 없어 쉼표로 바꾼다
+let db = null, me = null, isMaster = false, dirty = false;
+const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || (x.h && x.h !== '오늘의 통독'));
+async function fbGet(path){
+  const r = await fetch(`${DB}/${path}.json?t=${Date.now()}`, {cache:'no-store'});
+  if (!r.ok) throw new Error(r.status);
   return r.json();
 }
-async function checkToken(token){
-  ghToken = token;
-  const r = await gh(`/repos/${REPO}`);
-  if (!r.permissions || !r.permissions.push) throw new Error('이 토큰으로는 저장소에 쓸 수 없습니다.');
-}
-const isBlank = d => !normDay(d).items.some(x => x.url || x.sr || (x.h && x.h !== '오늘의 통독'));
-// 내용이 있는 날짜만 data/YYYYMMDD.json 으로 한 번에 저장(커밋 1개)
-// 날짜별 공유 페이지(…/20261221/): 카톡이 읽을 미리보기 정보(썸네일·제목)만 담고, 열면 그날 화면으로 넘어간다
-const OG_IMAGE = 'og-image-v5.png';
-function sharePage(p){
-  const base = siteBase(), code = ymd(p.date), x = parseDate(p.date), n = DAYS[(x.getDay()+6)%7];
-  const title = `날마다 · ${x.getMonth()+1}월 ${x.getDate()}일 ${n}${n==='주일'?'':'요일'}`;
-  const desc = normDay(p.d).items.map(it => it.h || it.k).filter(Boolean).join(' · ') || '오늘의 복음 콘텐츠';
-  const go = `${base}?d=${code}`;
-  return `<!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
-<meta property="og:type" content="website">
-<meta property="og:url" content="${esc(base + code + '/')}">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${esc(base + OG_IMAGE)}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta http-equiv="refresh" content="0; url=${esc(go)}">
-<script>location.replace(${JSON.stringify(go)})<\/script>
-</head><body><a href="${esc(go)}">${esc(title)}</a></body></html>
-`;
-}
-async function publishWeek(){
-  const files = [];
-  for (let i = 0; i < 7; i++) {
-    if (isBlank(week.days[i])) continue;
-    const p = dayPayload(week, i);
-    files.push({path:`data/${ymd(p.date)}.json`, mode:'100644', type:'blob', content: JSON.stringify(p) + '\n'});
-    files.push({path:`${ymd(p.date)}/index.html`, mode:'100644', type:'blob', content: sharePage(p)});
-  }
-  if (!files.length) throw new Error('저장할 내용이 없습니다.');
-  files.push({path:'site.json', mode:'100644', type:'blob', content: JSON.stringify({cgn: String(SITE.cgn||'').trim(), fnd: String(SITE.fnd||'').trim()}) + '\n'});
-  const ref = await gh(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
-  const head = await gh(`/repos/${REPO}/git/commits/${ref.object.sha}`);
-  const tree = await gh(`/repos/${REPO}/git/trees`, {method:'POST', body: JSON.stringify({base_tree: head.tree.sha, tree: files})});
-  const commit = await gh(`/repos/${REPO}/git/commits`, {method:'POST', body: JSON.stringify({message:`날마다 ${rangeText(week)} 저장`, tree: tree.sha, parents:[ref.object.sha]})});
-  await gh(`/repos/${REPO}/git/refs/heads/${BRANCH}`, {method:'PATCH', body: JSON.stringify({sha: commit.sha})});
-  return files.length;
-}
-async function fetchDay(date){
+async function staticDay(date){
   const r = await fetch(`data/${ymd(date)}.json?t=${Date.now()}`, {cache:'no-store'});
   return r.ok ? r.json() : null;
 }
-// 이 브라우저에 입력 기록이 없으면 사이트에 저장된 내용을 불러온다(다른 PC에서 작업한 경우)
-async function fillFromSite(w){
+// 사이트 사본이 Firebase와 같은 내용이면(퐁당 짧은 주소 풀이·썸네일이 들어 있는) 사본을 쓴다
+function sameDay(fb, st){
+  if (!st || !st.d || (st.sup || '') !== (fb.sup || '')) return false;
+  const a = normDay(fb.d).items, b = normDay(st.d).items;
+  return a.length === b.length && a.every((x, i) => x.k === b[i].k && x.h === b[i].h && (x.url === b[i].url || x.url === b[i].from));
+}
+async function fetchDay(date){
+  const [fb, st] = await Promise.all([
+    DB ? fbGet('nalmada/days/' + ymd(date)).catch(() => undefined) : Promise.resolve(undefined),
+    staticDay(date).catch(() => null)
+  ]);
+  if (!fb || !fb.d) return st;          // Firebase에 없으면(예전에 저장한 날 포함) 사이트 사본
+  return sameDay(fb, st) ? st : fb;
+}
+async function publishWeek(){
+  const up = {}; let n = 0;
   for (let i = 0; i < 7; i++) {
-    try {
-      const p = await fetchDay(fmt(addDays(parseDate(w.start), i)));
-      if (p && p.d) { w.days[i] = normDay(p.d); if (p.sup) w.sup = p.sup; }
-    } catch(e){}
+    if (isBlank(week.days[i])) continue;
+    const p = dayPayload(week, i);
+    up['nalmada/days/' + ymd(p.date)] = JSON.parse(JSON.stringify(p));
+    n++;
   }
+  if (!n) throw new Error('저장할 내용이 없습니다.');
+  const now = Date.now();
+  up['nalmada/site'] = {cgn: String(SITE.cgn||'').trim(), fnd: String(SITE.fnd||'').trim()};
+  up['nalmada/updatedAt'] = now;
+  await db.ref().update(up);
+  if (window.cgnUpdated) cgnUpdated(now);
+  return n;
+}
+// 그 주에 저장된 내용을 불러온다
+async function fillFromSite(w){
+  const ps = await Promise.all(Array.from({length:7}, (_, i) => fetchDay(fmt(addDays(parseDate(w.start), i))).catch(() => null)));
+  ps.forEach((p, i) => { if (p && p.d) { w.days[i] = normDay(p.d); if (p.sup) w.sup = p.sup; } });
 }
 
 /* ---------- 편집기 ---------- */
 let week, sel = 0;
-function hasLocal(start){ return !!store.get(LS+'w:'+start); }
-function loadWeek(start){
-  try { const raw = store.get(LS+'w:'+start); if (raw) { const w = JSON.parse(raw); w.days = w.days.map(normDay); return w; } } catch(e){}
-  const w = blankWeek(start);
-  const sup = store.get(LS+'sup'); if (sup) w.sup = sup;
-  return w;
-}
+// 여러 관리자가 함께 고치므로, 주를 열 때마다 저장된 내용을 새로 불러온다(이 브라우저에는 마지막 주와 후원 링크만 기억)
 async function openWeek(start){
-  const local = hasLocal(start);
-  week = loadWeek(start);
-  if (!local) await fillFromSite(week);
+  week = blankWeek(start);
+  const sup = store.get(LS+'sup'); if (sup) week.sup = sup;
+  $('#root').innerHTML = `<div class="login"><p class="note">${esc(rangeText(week))} 내용을 불러오는 중…</p></div>`;
+  await fillFromSite(week);
   dirty = false; saveWeek(); renderEditor();
 }
 function saveWeek(){
-  store.set(LS+'w:'+week.start, JSON.stringify(week));
   store.set(LS+'sup', week.sup);
   store.set(LS+'last', week.start);
 }
@@ -526,22 +474,24 @@ function renderPreview(){
 }
 function setMsg(t, kind=''){ const m = $('#savemsg'); if (!m) return; m.textContent = t; m.className = 'note' + (kind ? ' msg-' + kind : ''); }
 function setDirty(v){ dirty = v; if (v) setMsg('저장하지 않은 변경이 있습니다. "사이트에 저장"을 눌러야 링크에 반영됩니다.', 'err'); }
-function ghBox(){
-  return ghToken
-    ? `<div class="gh"><span class="ok"></span>GitHub 연결됨 · <a href="#" id="ghreset">연결 다시 하기</a></div>`
-    : `<p class="note" style="margin-top:0">이 PC에서 처음 저장할 때 한 번만 GitHub 토큰을 넣어 주세요. 토큰은 관리자 비밀번호로 잠가 이 브라우저에만 보관합니다.</p>
-       <div class="gh-form"><div class="f"><label>GitHub 토큰</label><input class="inp" type="password" id="ghtok" placeholder="github_pat_..." autocomplete="off"></div><button class="btn" id="ghsave" style="height:42px">연결</button></div>`;
+function adminBox(){
+  if (!isMaster) return '';
+  return `<div class="box"><div class="box-h"><h2>관리자 계정</h2><span>마스터에게만 보임</span></div>
+    <div id="adlist"><p class="note" style="margin-top:0">불러오는 중…</p></div>
+    <div class="gh-form"><div class="f"><label>구글 계정(이메일)</label><input class="inp" type="email" id="adnew" placeholder="name@gmail.com" autocomplete="off"></div><button class="btn" id="adadd" style="height:42px">추가</button></div>
+    <p class="note">등록한 구글 계정은 이 관리자 화면에서 로그인해 콘텐츠를 입력·저장할 수 있습니다. 마스터 계정은 항상 관리자입니다.</p>
+  </div>`;
 }
 function renderEditor(){
   $('#root').innerHTML = `
   <header class="ad-top"><div class="ad-top-in">
     <div class="ttl">${BRAND}<span class="sep"></span><span class="name">날마다 관리자</span></div>
-    <button class="btn ghost sm" id="logout">로그아웃</button>
+    <div class="who"><span>${esc(me ? me.email : '')}</span><button class="btn ghost sm" id="logout">로그아웃</button></div>
   </div></header>
   <div class="ed">
     <div>
       <div class="ed-h"><h1>주간 콘텐츠</h1>
-        <p>월요일부터 주일까지 일주일 분량을 미리 입력하고 "사이트에 저장"을 누르면, 날마다 그날 내용만 보이는 짧은 링크가 만들어집니다.</p></div>
+        <p>월요일부터 주일까지 일주일 분량을 미리 입력하고 "사이트에 저장"을 누르면, 날마다 그날 내용만 보이는 짧은 링크가 만들어집니다. 링크를 받은 사람은 로그인 없이 봅니다.</p></div>
       <div class="box"><div class="week">
         <div class="f"><label>주 시작일 (월요일)</label><input class="inp" type="date" id="start" value="${week.start}"></div>
         <div class="range">${esc(rangeText(week))}</div>
@@ -563,16 +513,16 @@ function renderEditor(){
         <div class="f"><label>후원신청 링크</label><input class="inp ${week.sup && !safeUrl(week.sup)?'bad':''}" id="sup" value="${esc(week.sup)}"></div>
       </div>
       <div class="box save"><div class="box-h"><h2>사이트에 저장</h2></div>
-        <div id="ghbox">${ghBox()}</div>
-        <div class="acts"><button class="btn pri lg" id="pub" ${ghToken?'':'disabled'}>사이트에 저장</button></div>
+        <div class="acts"><button class="btn pri lg" id="pub">사이트에 저장</button></div>
         <p class="note" id="savemsg"></p>
       </div>
       <div class="box"><div class="box-h"><h2>보낼 링크</h2><span>카톡에 붙여 넣으면 썸네일과 함께 보입니다</span></div>
         <div class="lrow today"><span>항상 오늘</span><input class="inp" readonly id="lktoday" value="${esc(siteBase())}"><button class="btn sm" id="cptoday" data-i="today">복사</button><button class="btn sm" data-open="today">열기</button></div>
         ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}</span><input class="inp" readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn sm" id="cp${i}" data-i="${i}">복사</button><button class="btn sm" data-open="${i}">열기</button></div>`).join('')}
-        <p class="note">저장한 뒤 사이트에 반영되기까지 1~2분 걸립니다. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
+        <p class="note">저장하면 바로 링크에 반영됩니다. 다만 카톡 미리보기(날짜·제목)가 붙는 날짜별 페이지는 저장 뒤 15분 안에 만들어지니, 그 뒤에 카톡방에 올려 주세요. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div style="margin-top:14px"><button class="btn sm" id="clr">이번 주 비우기</button></div>
       </div>
+      ${adminBox()}
     </div>
     <aside class="pv"><div class="lbl" id="pvlbl"></div><div class="phone"><div id="pv"></div></div></aside>
   </div>`;
@@ -580,19 +530,30 @@ function renderEditor(){
   bindEditor();
   setDirty(dirty);
 }
-function bindGh(){
-  const s = $('#ghsave');
-  if (s) s.onclick = async () => {
-    const t = $('#ghtok').value.trim();
-    if (!t) return;
-    setMsg('확인 중...');
-    try { await checkToken(t); await storeToken(t); }
-    catch(e){ ghToken = null; setMsg('연결하지 못했습니다: ' + e.message, 'err'); return; }
-    $('#ghbox').innerHTML = ghBox(); $('#pub').disabled = false; bindGh();
-    setMsg('GitHub에 연결했습니다.', 'ok');
+function bindAdmins(){
+  if (!isMaster) return;
+  const ref = db.ref('nalmada/admins');
+  ref.off();
+  ref.on('value', s => {
+    const box = $('#adlist'); if (!box) return;
+    const v = s.val() || {}, ks = Object.keys(v).sort();
+    box.innerHTML = ks.length
+      ? ks.map(k => `<div class="adrow"><span>${esc(v[k].email || k.replace(/,/g, '.'))}</span><button class="lnk" data-adel="${esc(k)}">삭제</button></div>`).join('')
+      : '<p class="note" style="margin-top:0">아직 등록한 관리자가 없습니다.</p>';
+    box.querySelectorAll('[data-adel]').forEach(b => b.onclick = () => {
+      const k = b.dataset.adel, e = (v[k] && v[k].email) || k;
+      if (confirm(`${e} 계정을 관리자에서 뺄까요?`)) ref.child(k).remove().catch(err => alert('빼지 못했습니다: ' + err.message));
+    });
+  }, err => { const box = $('#adlist'); if (box) box.innerHTML = `<p class="note msg-err" style="margin-top:0">목록을 읽지 못했습니다: ${esc(err.message)}</p>`; });
+  const add = async () => {
+    const inp = $('#adnew'), e = lc(inp.value);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { inp.focus(); return alert('이메일 주소를 정확히 넣어 주세요.'); }
+    if (e === lc(MASTER_EMAIL)) return alert('마스터 계정은 따로 등록하지 않아도 됩니다.');
+    try { await ref.child(ekey(e)).set({email: e, at: Date.now(), by: lc(me.email)}); inp.value = ''; }
+    catch(err){ alert('추가하지 못했습니다: ' + err.message); }
   };
-  const r = $('#ghreset');
-  if (r) r.onclick = e => { e.preventDefault(); ghToken = null; store.set(LS+'gh', ''); $('#ghbox').innerHTML = ghBox(); $('#pub').disabled = true; bindGh(); };
+  $('#adadd').onclick = add;
+  $('#adnew').onkeydown = ev => { if (ev.key === 'Enter') add(); };
 }
 function bindEditor(){
   document.querySelectorAll('input[data-j]').forEach(inp => {
@@ -637,7 +598,7 @@ function bindEditor(){
     const bad = document.querySelectorAll('input.bad').length;
     if (bad && !confirm(`주소 형식이 맞지 않는 칸이 ${bad}개 있습니다. 그래도 저장할까요?`)) return;
     setMsg('저장 중...'); $('#pub').disabled = true;
-    try { const n = await publishWeek(); dirty = false; setMsg(`${n}일치를 저장했습니다. 1~2분 뒤 링크에 반영됩니다.`, 'ok'); }
+    try { const n = await publishWeek(); dirty = false; setMsg(`${n}일치를 저장했습니다. 링크에 바로 보이며, 카톡 미리보기 페이지는 15분 안에 만들어집니다.`, 'ok'); }
     catch(e){ setMsg('저장하지 못했습니다: ' + e.message, 'err'); }
     $('#pub').disabled = false;
   };
@@ -647,40 +608,64 @@ function bindEditor(){
     b.textContent = '복사됨'; setTimeout(()=>b.textContent='복사', 1500);
   });
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => window.open(b.dataset.open === 'today' ? siteBase() : dayLink(+b.dataset.open), '_blank'));
-  $('#logout').onclick = () => { signKey = null; adminPw = null; ghToken = null; location.href = siteBase(); };
+  $('#logout').onclick = async () => { if (dirty && !confirm('저장하지 않은 변경이 있습니다. 로그아웃할까요?')) return; dirty = false; await firebase.auth().signOut(); location.href = siteBase(); };
   $('#clr').onclick = () => {
-    if (!confirm(`${rangeText(week)} 입력 내용을 모두 비울까요? (사이트에 저장된 내용은 그대로 남습니다)`)) return;
+    if (!confirm(`${rangeText(week)} 입력 칸을 모두 비울까요? (저장을 누르기 전에는 사이트에 저장된 내용이 그대로 남습니다)`)) return;
     const sup = week.sup; week = blankWeek(week.start); week.sup = sup; sel = 0; saveWeek(); setDirty(true); renderEditor();
   };
-  bindGh();
+  bindAdmins();
 }
 
-/* ---------- 관리자 로그인 ---------- */
-function renderLogin(){
-  if (!window.NALMADA_KEY) return message('관리자 설정이 아직 되어 있지 않습니다.');
+/* ---------- 관리자 로그인 (구글 계정) ---------- */
+let fbReady = null;
+function loadFirebase(){
+  if (fbReady) return fbReady;
+  const L = s => new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+  const b = 'https://www.gstatic.com/firebasejs/9.23.0/';
+  fbReady = L(b + 'firebase-app-compat.js')
+    .then(() => Promise.all([L(b + 'firebase-auth-compat.js'), L(b + 'firebase-database-compat.js')]))
+    .then(() => { firebase.initializeApp(FIREBASE_CONFIG); db = firebase.database(); });
+  return fbReady;
+}
+function signIn(){
+  const p = new firebase.auth.GoogleAuthProvider();
+  p.setCustomParameters({prompt: 'select_account'});
+  firebase.auth().signInWithPopup(p).catch(e => {
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') firebase.auth().signInWithRedirect(p);
+    else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') { const m = $('#lmsg'); if (m) m.textContent = '로그인하지 못했습니다: ' + e.message; }
+  });
+}
+function renderLogin(note = '', signedIn = false){
+  const ext = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
   $('#root').innerHTML = `<div class="login"><div class="login-card">
     ${BRAND}
     <h1>날마다 관리자</h1>
-    <p>콘텐츠를 입력하고 사이트에 저장합니다.</p>
-    <form id="login">
-      <div class="f"><label for="pw">관리자 비밀번호</label><input class="inp" type="password" id="pw" autocomplete="current-password"></div>
-      <button class="btn pri lg" type="submit">로그인</button>
-      <p class="note" id="lmsg" style="margin:0;text-align:center"></p>
-    </form>
+    <p>등록된 구글 계정으로 로그인하면 콘텐츠를 입력하고 저장할 수 있습니다.</p>
+    ${IN_KAKAO
+      ? `<p class="note msg-err" style="margin:0 0 12px">카카오톡 안에서는 구글 로그인이 되지 않습니다. 휴대폰 브라우저로 열어 주세요.</p><a class="btn pri lg" href="${esc(ext)}" style="text-decoration:none;text-align:center">브라우저로 열기</a>`
+      : `<button class="btn pri lg" id="gin" style="width:100%">${signedIn ? '다른 구글 계정으로 로그인' : '구글 계정으로 로그인'}</button>`}
+    <p class="note" id="lmsg" style="margin:12px 0 0;text-align:center">${note}</p>
     <a class="back" href="./">오늘의 콘텐츠 보기</a>
   </div></div>`;
-  $('#pw').focus();
-  $('#login').onsubmit = async e => {
-    e.preventDefault();
-    $('#lmsg').textContent = '확인 중...';
-    const pw = $('#pw').value;
-    try { await unlock(pw); }
-    catch(err){ $('#lmsg').textContent = '비밀번호가 맞지 않습니다.'; $('#pw').select(); return; }
-    adminPw = pw; ghToken = await readToken();
+  const g = $('#gin');
+  if (g) g.onclick = async () => { if (signedIn) await firebase.auth().signOut(); signIn(); };
+}
+async function startAdmin(){
+  if (!DB || !window.MASTER_EMAIL) return message('관리자 설정이 아직 되어 있지 않습니다.');
+  message('불러오는 중…');
+  try { await loadFirebase(); } catch(e){ return message('로그인 기능을 불러오지 못했습니다.<br>잠시 뒤 다시 열어 주세요.'); }
+  firebase.auth().onAuthStateChanged(async u => {
+    if (!u) { me = null; return renderLogin(); }
+    me = u; isMaster = !!u.emailVerified && lc(u.email) === lc(MASTER_EMAIL);
+    let ok = isMaster;
+    if (!ok && u.emailVerified) { try { ok = (await db.ref('nalmada/admins/' + ekey(u.email)).once('value')).exists(); } catch(e){ ok = false; } }
+    if (!ok) return renderLogin(`<b>${esc(u.email)}</b> 계정은 아직 관리자로 등록되지 않았습니다.<br>마스터에게 등록을 요청해 주세요.`, true);
+    db.ref('nalmada/updatedAt').once('value').then(s => { if (s.val() && window.cgnUpdated) cgnUpdated(s.val()); }).catch(() => {});
     const next = mondayOf(addDays(new Date(), 7));
     await openWeek(store.get(LS+'last') || fmt(next));
-  };
+  });
 }
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- 시작 ---------- */
 function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-top">${BRAND}</div><div class="v-hero"><span class="v-eyebrow"><i></i>날마다</span></div><div class="v-msg">${t}</div>${FOOT}</div>`; }
@@ -689,8 +674,7 @@ function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-top">$
   await loadSite();
   // 관리자 모드: ?admin 으로 들어올 때만 로그인 화면을 보여 준다
   if (params.has('admin')) {
-    if (!window.crypto || !crypto.subtle) return message('이 화면은 https 주소에서만 열 수 있습니다.');
-    return renderLogin();
+    return startAdmin();
   }
   // 짧은 링크: ?d=YYYYMMDD → 사이트에 저장된 그날 내용을 보여 준다
   const q = params.get('d');
@@ -711,6 +695,7 @@ function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-top">$
     if (p) return showDay(p);
     return message('확인되지 않은 링크입니다.<br>CGN에서 보낸 링크 전체를 다시 열어 주세요.');
   }
+  if (DB) fbGet('nalmada/updatedAt').then(t => { if (t && window.cgnUpdated) cgnUpdated(t); }).catch(() => {});
   // 기본 주소: 오늘(보는 사람 기기의 날짜) 콘텐츠를 바로 보여 준다
   try {
     const p = await fetchDay(fmt(new Date()));

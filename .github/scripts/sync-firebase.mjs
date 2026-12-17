@@ -1,0 +1,72 @@
+// 관리자가 Firebase(앱 모음 프로젝트의 nalmada 경로)에 저장한 날짜별 콘텐츠를 사이트 파일로 옮긴다.
+// - data/YYYYMMDD.json : 그날 내용(퐁당 썸네일·짧은 주소 풀이는 resolve-fnd.mjs 가 이어서 채움)
+// - YYYYMMDD/index.html : 카톡 미리보기용 날짜별 페이지(열면 그날 화면으로 넘어감)
+// - site.json : 주년 표기
+// 읽기는 공개라 로그인 없이 가져온다. GitHub Actions에서 15분마다 돈다.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DB = 'https://cgn-hub-9ce32-default-rtdb.asia-southeast1.firebasedatabase.app';
+const BASE = 'https://cgn210-alt.github.io/nalmada-daily/';
+const OG_IMAGE = 'og-image-v5.png';
+const DAYS = ['월','화','수','목','금','토','주일'];
+
+const get = async p => {
+  const r = await fetch(`${DB}/${p}.json`);
+  // 규칙을 아직 게시하지 않았으면(읽기 거부) 실패로 끝내지 않고 넘어간다
+  if (r.status === 401) { console.log('Firebase 읽기 권한 없음(규칙 확인 필요):', p); process.exit(0); }
+  if (!r.ok) throw new Error(`${p} ${r.status}`);
+  return r.json();
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const list = v => Array.isArray(v) ? v.filter(Boolean) : Object.keys(v || {}).sort((a, b) => a - b).map(k => v[k]).filter(Boolean);
+const read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+let changed = 0;
+const write = (f, s) => { if (read(f) === s) return; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); changed++; console.log('저장', f); };
+
+function sharePage(p, code) {
+  const [y, m, d] = p.date.split('-').map(Number), x = new Date(y, m - 1, d), n = DAYS[(x.getDay() + 6) % 7];
+  const title = `날마다 · ${m}월 ${d}일 ${n}${n === '주일' ? '' : '요일'}`;
+  const desc = list(p.d.items).map(it => it.h || it.k).filter(Boolean).join(' · ') || '오늘의 복음 콘텐츠';
+  const go = `${BASE}?d=${code}`;
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(BASE + code + '/')}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(BASE + OG_IMAGE)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="refresh" content="0; url=${esc(go)}">
+<script>location.replace(${JSON.stringify(go)})<\/script>
+</head><body><a href="${esc(go)}">${esc(title)}</a></body></html>
+`;
+}
+
+const days = (await get('nalmada/days')) || {};
+for (const [code, p] of Object.entries(days)) {
+  if (!/^\d{8}$/.test(code) || !p || !p.d || !p.date) continue;
+  const file = `data/${code}.json`;
+  let old = null; try { old = JSON.parse(read(file)); } catch {}
+  const oldItems = old?.d?.items || [];
+  const items = list(p.d.items).map((x, i) => {
+    const it = { k: x.k || '', sr: x.sr || '', h: x.h || '', url: x.url || '' };
+    const o = oldItems[i];
+    // 같은 링크면 이미 찾아 둔 재생 주소·썸네일을 그대로 쓴다
+    if (o && (o.url === it.url || (o.from && o.from === it.url))) {
+      if (o.from === it.url) { it.from = o.from; it.url = o.url; }
+      if (o.thumb) { it.thumb = o.thumb; it.thumbFor = o.thumbFor; }
+    }
+    return it;
+  });
+  const out = { v: 3, date: p.date, sup: p.sup || '', d: { items } };
+  write(file, JSON.stringify(out) + '\n');
+  write(`${code}/index.html`, sharePage(out, code));
+}
+const site = await get('nalmada/site');
+if (site) write('site.json', JSON.stringify({ cgn: String(site.cgn || '').trim(), fnd: String(site.fnd || '').trim() }) + '\n');
+console.log('바꾼 파일', changed);

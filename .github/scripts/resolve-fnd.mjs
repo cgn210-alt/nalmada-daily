@@ -51,7 +51,7 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json'))) {
     if (!it.url) continue;
     if (host(it.url) === 'fnd.my') {
       const n = await once('s:' + it.url, () => resolveShort(it.url));
-      if (n !== it.url) { console.log(f, it.url, '->', n); it.url = n; touched = true; }
+      if (n !== it.url) { console.log(f, it.url, '->', n); it.from = it.url; it.url = n; touched = true; }
     }
     if (isFondant(it.url)) {
       const play = fondantPlay(it.url);
