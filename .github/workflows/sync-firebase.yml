@@ -24,6 +24,9 @@ jobs:
       - uses: actions/cache@v4
         if: steps.need.outputs.missing != '0'
         with: { path: .fonts, key: noto-sans-kr-v1 }
+      - uses: actions/setup-python@v5
+        if: steps.need.outputs.missing != '0'
+        with: { python-version: '3.12' }
       - name: 날짜별 썸네일 만들기
         if: steps.need.outputs.missing != '0'
         run: |
