@@ -541,7 +541,7 @@ function renderEditor(){
       <div class="box"><div class="box-h"><h2>보낼 링크</h2><span>카톡에 붙여 넣으면 그날 날짜 썸네일과 함께 보입니다</span></div>
         <div class="lrow today"><span>항상 오늘</span><input class="inp" readonly id="lktoday" value="${esc(siteBase())}"><button class="btn sm" id="cptoday" data-i="today">복사</button><button class="btn sm" data-open="today">열기</button><button class="btn sm kshare" data-share="today">카톡 공유</button></div>
         ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}<em class="rdy" id="rd${i}"></em></span><input class="inp" readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn sm" id="cp${i}" data-i="${i}">복사</button><button class="btn sm" data-open="${i}">열기</button><button class="btn sm kshare" data-share="${i}">카톡 공유</button></div>`).join('')}
-        <p class="note">저장하면 바로 링크에 반영되고 바로 재생됩니다. 날짜 썸네일이 붙는 날짜별 페이지는 앞으로 한 달치가 미리 만들어져 있어, 저장 전에도 바로 카톡에 올릴 수 있습니다(날짜 옆 "카톡 준비됨"). 퐁당 회차 썸네일은 저장 뒤 5~15분 안에 채워지고, 그 전에는 퐁당 기본 그림이 보입니다. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. 휴대폰에서 "카톡 공유"를 누르면 카카오톡을 골라 보낼 방을 정하면 됩니다(컴퓨터에서는 링크가 복사됩니다). 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
+        <p class="note">저장하면 바로 링크에 반영되고 바로 재생됩니다. 날짜 썸네일이 붙는 날짜별 페이지는 앞으로 한 달치가 미리 만들어져 있어, 저장 전에도 바로 카톡에 올릴 수 있습니다(날짜 옆 "카톡 준비됨"). 퐁당 회차 썸네일은 저장 뒤 5~15분 안에 채워지고, 그 전에는 퐁당 기본 그림이 보입니다. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. "카톡 공유"를 누르면 카카오톡 공유 창이 열려 톡방을 검색해 바로 보낼 수 있습니다. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div style="margin-top:14px"><button class="btn sm" id="clr">이번 주 비우기</button></div>
       </div>
       ${adminBox()}
@@ -630,8 +630,10 @@ function bindEditor(){
     b.textContent = '복사됨'; setTimeout(()=>b.textContent='복사', 1500);
   });
   // 휴대폰에서는 공유 창(카카오톡 → 방 고르기)을 띄우고, 공유 창이 없는 컴퓨터에서는 링크를 복사한다
+  kakaoReady().catch(() => {});  // 버튼을 누르자마자 카카오 공유 창이 뜨도록 미리 불러 둔다
   document.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
     const url = b.dataset.share === 'today' ? siteBase() : dayLink(+b.dataset.share);
+    if (kakaoShare(b.dataset.share)) return;
     if (navigator.share && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       try { await navigator.share({ url }); } catch(e){}
       return;
@@ -730,6 +732,41 @@ async function nextDay(today){
     if (p && p.d && !isBlank(p.d)) return p;
   }
   return null;
+}
+/* ---------- 카카오톡 공유 창 (카카오 개발자 앱 "날마다", ID 1699674) ----------
+   카카오 콘솔에서 JavaScript 키의 SDK 도메인과 제품 링크(웹 도메인)에 https://cgn210-alt.github.io 를 등록해 둔다.
+   공유 창에서 톡방을 검색해 바로 보낼 수 있다. 실패하면 휴대폰 공유 창이나 복사로 넘어간다. */
+const KAKAO_JS_KEY = 'aa5ed57e82696c966284dc39893792ed';  // JavaScript 키는 웹페이지에 넣는 공개용 키
+const KAKAO_SDK = 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.4/kakao.min.js';
+const LIVE = 'https://cgn210-alt.github.io/nalmada-daily/';
+let _kakao = null;
+function kakaoReady(){
+  if (_kakao) return _kakao;
+  _kakao = new Promise((res, rej) => {
+    if (window.Kakao) return res();
+    const s = document.createElement('script'); s.src = KAKAO_SDK; s.crossOrigin = 'anonymous';
+    s.onload = res; s.onerror = () => { _kakao = null; rej(new Error('kakao sdk')); };
+    document.head.appendChild(s);
+  }).then(() => { if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY); });
+  return _kakao;
+}
+// which: 'today' 또는 요일 번호(0~6). 카카오 공유 창을 열었으면 true
+function kakaoShare(which){
+  try {
+    if (!window.Kakao || !Kakao.isInitialized()) return false;
+    let title = '날마다', link = LIVE, img = LIVE + 'og-image-v5.png';
+    if (which !== 'today') {
+      const date = fmt(addDays(parseDate(week.start), +which)), code = ymd(date);
+      title = '날마다 · ' + dateText(date); link = LIVE + code + '/'; img = LIVE + 'og/' + code + '.jpg';
+    }
+    Kakao.Share.sendDefault({
+      objectType: 'feed',
+      content: { title, description: '일일통독 · 생명의 삶 · 퐁당', imageUrl: img, imageWidth: 1200, imageHeight: 630,
+                 link: { mobileWebUrl: link, webUrl: link } },
+      buttons: [{ title: '콘텐츠 보기', link: { mobileWebUrl: link, webUrl: link } }]
+    });
+    return true;
+  } catch(e) { return false; }
 }
 function message(t){ $('#root').innerHTML = `<div class="v"><div class="v-top">${BRAND}</div><div class="v-hero"><span class="v-eyebrow"><i></i>날마다</span></div><div class="v-msg">${t}</div>${FOOT}</div>`; }
 (async function(){
