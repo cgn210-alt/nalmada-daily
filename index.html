@@ -637,7 +637,7 @@ function renderEditor(){
       </div>
       <div class="box"><div class="box-h"><h2>보낼 링크</h2><span>카톡에 붙여 넣으면 그날 날짜 썸네일과 함께 보입니다</span></div>
         ${DAYS.map((n,i)=>`<div class="lrow"><span>${dayLabel(i)}<em class="rdy" id="rd${i}"></em></span><input class="inp" readonly id="lk${i}" value="${esc(dayLink(i))}"><button class="btn sm" id="cp${i}" data-i="${i}">복사</button><button class="btn sm" data-open="${i}">열기</button><button class="btn sm kshare" data-share="${i}">카톡 공유</button></div>`).join('')}
-        <p class="note">저장하면 바로 링크에 반영되고 바로 재생됩니다. 날짜 썸네일이 붙는 날짜별 페이지는 앞으로 한 달치가 미리 만들어져 있어, 저장 전에도 바로 카톡에 올릴 수 있습니다(날짜 옆 "카톡 준비됨"). 퐁당 회차 썸네일은 저장 뒤 5~15분 안에 채워지고, 그 전에는 퐁당 기본 그림이 보입니다. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. "카톡 공유"를 누르면 카카오톡 공유 창이 열려 톡방을 검색해 바로 보낼 수 있습니다. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
+        <p class="note">저장하면 바로 링크에 반영되고 바로 재생됩니다. 날짜 썸네일이 붙는 날짜별 페이지는 앞으로 한 달치가 미리 만들어져 있어, 저장 전에도 바로 카톡에 올릴 수 있습니다(날짜 옆 "카톡 준비됨"). 퐁당 회차 썸네일은 자동 작업이 돌면 채워지고(몇 시간 걸릴 수 있음), 그 전에는 퐁당 기본 그림이 보입니다. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. "카톡 공유"를 누르면 카카오톡 공유 창이 열려 톡방을 검색해 바로 보낼 수 있습니다. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div style="margin-top:14px"><button class="btn sm" id="clr">이번 주 비우기</button></div>
       </div>
       ${masterBox()}
@@ -713,7 +713,7 @@ function bindEditor(){
     const bad = document.querySelectorAll('input.bad').length;
     if (bad && !confirm(`주소 형식이 맞지 않는 칸이 ${bad}개 있습니다. 그래도 저장할까요?`)) return;
     setMsg('저장 중...'); $('#pub').disabled = true;
-    try { const n = await publishWeek(); dirty = false; setMsg(`${n}일치를 저장했습니다. 링크에 바로 보이고 바로 재생됩니다. 퐁당 회차 썸네일은 5~15분 안에 채워집니다.`, 'ok'); }
+    try { const n = await publishWeek(); dirty = false; setMsg(`${n}일치를 저장했습니다. 링크에 바로 보이고 바로 재생됩니다. 퐁당 회차 썸네일은 자동 작업이 돌면 채워집니다(몇 시간 걸릴 수 있음).`, 'ok'); }
     catch(e){ setMsg('저장하지 못했습니다: ' + e.message, 'err'); }
     $('#pub').disabled = false;
   };
