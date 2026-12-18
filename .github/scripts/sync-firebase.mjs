@@ -4,6 +4,9 @@
 // - site.json : 주년 표기
 // 날짜별 썸네일 og/YYYYMMDD.jpg 는 day-image.py 가 만들고, 있으면 미리보기 그림으로 쓴다.
 // 읽기는 공개라 로그인 없이 가져온다. GitHub Actions에서 5분마다 돈다.
+// Firebase 읽기 사용량을 아끼려고, 관리자가 저장한 시각(nalmada/updatedAt)이 지난번과 같으면 날짜 내용을 읽지 않고,
+// 바뀌었을 때도 최근 날짜(지난 60일 ~ 앞으로 120일)만 읽는다. 지난 날짜는 이미 data/ 에 옮겨져 있다.
+// 전부 다시 옮기려면 FULL_SYNC=1 로 실행한다.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -13,8 +16,8 @@ const OG_IMAGE = 'og-image-v5.png';
 const OG_VER = 2;  // 날짜 썸네일을 다시 만들면 올린다(카카오톡이 예전 그림을 기억하지 않게)
 const DAYS = ['월','화','수','목','금','토','주일'];
 
-const get = async p => {
-  const r = await fetch(`${DB}/${p}.json`);
+const get = async (p, q = '') => {
+  const r = await fetch(`${DB}/${p}.json${q ? '?' + q : ''}`);
   // 규칙을 아직 게시하지 않았으면(읽기 거부) 실패로 끝내지 않고 넘어간다
   if (r.status === 401) { console.log('Firebase 읽기 권한 없음(규칙 확인 필요):', p); process.exit(0); }
   if (!r.ok) throw new Error(`${p} ${r.status}`);
@@ -51,7 +54,18 @@ function sharePage(p, code) {
 `;
 }
 
-const days = (await get('nalmada/days')) || {};
+const kst = new Date(Date.now() + 9 * 3600e3);
+const dayCode = i => new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + i)).toISOString().slice(0, 10);
+const STATE = 'data/sync-state.json';
+const stamp = await get('nalmada/updatedAt');
+let last = null; try { last = JSON.parse(read(STATE)).updatedAt; } catch {}
+const full = !!process.env.FULL_SYNC;
+let days = {};
+if (full || stamp !== last) {
+  const q = full ? '' : `orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${dayCode(-60).replace(/-/g, '')}"`)}&endAt=${encodeURIComponent(`"${dayCode(120).replace(/-/g, '')}"`)}`;
+  days = (await get('nalmada/days', q)) || {};
+  console.log(full ? '전체 날짜 읽음' : '최근 날짜 읽음', Object.keys(days).length);
+} else console.log('관리자 저장 없음: 날짜 내용 읽기를 건너뜀');
 for (const [code, p] of Object.entries(days)) {
   if (!/^\d{8}$/.test(code) || !p || !p.d || !p.date) continue;
   const file = `data/${code}.json`;
@@ -74,15 +88,16 @@ for (const [code, p] of Object.entries(days)) {
 }
 // 날짜별 카톡 페이지는 내용과 상관없이 같으므로, 오늘부터 앞으로 31일치를 미리 만들어 둔다
 // (관리자가 저장하기 전에 링크를 올려도 날짜 썸네일이 붙는다)
-const kst = new Date(Date.now() + 9 * 3600e3);
 for (let i = -1; i < 31; i++) {
-  const x = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + i));
-  const date = x.toISOString().slice(0, 10), code = date.replace(/-/g, '');
-  if (!days[code]) write(`${code}/index.html`, sharePage({ date, d: { items: [] } }, code));
+  const date = dayCode(i), code = date.replace(/-/g, '');
+  if (days[code]) continue;  // 위에서 이미 만듦
+  let st = null; try { st = JSON.parse(read(`data/${code}.json`)); } catch {}  // 이번에 읽지 않은 날은 사이트 사본으로(썸네일이 새로 생겼으면 반영)
+  write(`${code}/index.html`, sharePage(st && st.date ? st : { date, d: { items: [] } }, code));
 }
 // 공개 화면이 '가장 가까운 다음 날짜'를 찾을 수 있도록 저장된 날짜 목록을 둔다
 write('data/days.json', JSON.stringify(fs.readdirSync('data').map(f => f.slice(0, -5)).filter(c => /^\d{8}$/.test(c)).sort()) + '\n');
 const site = await get('nalmada/site');
 // 사이트 설정(마스터): 주년 시작 연도(해마다 1월 1일에 자동 계산)와 후원신청 링크
 if (site) write('site.json', JSON.stringify({ cgnFrom: +site.cgnFrom || 2005, fndFrom: +site.fndFrom || 2021, sup: String(site.sup || '').trim() }) + '\n');
+if (stamp != null) write(STATE, JSON.stringify({ updatedAt: stamp }) + '\n');
 console.log('바꾼 파일', changed);
