@@ -169,6 +169,14 @@ details.day .in{padding:4px 18px 18px;border-top:1px solid var(--line)}
 .gh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
 .gh .ok{width:8px;height:8px;border-radius:50%;background:#2EB067;box-shadow:0 0 0 3px rgba(46,176,103,.15)}
 .gh a{color:var(--sub)}
+.mbox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--sub)}
+.mbox>summary::-webkit-details-marker{display:none}
+.mbox>summary small{font-weight:500;color:var(--mute);font-size:12px;flex:1}
+.mbox .chev{width:18px;height:18px;color:var(--mute);transition:transform .2s}
+.mbox[open]>summary .chev{transform:rotate(180deg)}
+.msec{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.msec h3{font-size:14px;margin:0 0 10px}
+.pwrow{display:grid;grid-template-columns:1fr auto;gap:8px}
 .gh-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px}
 .adrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
 .adrow span{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -208,18 +216,29 @@ details.day .in{padding:4px 18px 18px;border-top:1px solid var(--line)}
 <script src="https://cgn210-alt.github.io/firebase-config.js?v=2"></script>
 <script id="app">
 const DAYS = ['월','화','수','목','금','토','주일'];
-// 사이트 공통 설정(site.json): 주년 표기 등 해마다 바꾸는 값
-let SITE = { cgn: '', fnd: '' };
-async function loadSite(){
-  try { const r = await fetch(`site.json?t=${Date.now()}`, {cache:'no-store'}); if (r.ok) SITE = Object.assign(SITE, await r.json()); } catch(e){}
+// 사이트 공통 설정(마스터만 고침, Firebase nalmada/site → 사본 site.json)
+// 주년은 시작 연도로 해마다 1월 1일에 자동 계산한다: 2026년 CGN 21주년·퐁당 5주년, 2027년 22주년·6주년
+const SITE_DEFAULT = { cgnFrom: 2005, fndFrom: 2021, sup: '' };
+let SITE = {...SITE_DEFAULT};
+function setSite(v){
+  v = v || {};
+  SITE = { cgnFrom: +v.cgnFrom || SITE_DEFAULT.cgnFrom, fndFrom: +v.fndFrom || SITE_DEFAULT.fndFrom, sup: String(v.sup || '').trim() };
 }
-function annivHtml(){
-  const n = v => String(v ?? '').trim();
-  const a = [];
-  if (n(SITE.cgn)) a.push(`<span>CGN <b>${esc(n(SITE.cgn))}주년</b></span>`);
-  if (n(SITE.fnd)) a.push(`<span class="fnd">퐁당 <b>${esc(n(SITE.fnd))}주년</b></span>`);
+async function loadSite(){
+  let v = null;
+  try { if (DB) { const r = await fetch(`${DB}/nalmada/site.json?t=${Date.now()}`, {cache:'no-store'}); if (r.ok) v = await r.json(); } } catch(e){}
+  if (!v || !v.cgnFrom) { try { const r = await fetch(`site.json?t=${Date.now()}`, {cache:'no-store'}); if (r.ok) v = await r.json(); } catch(e){} }
+  setSite(v);
+}
+const annivYear = (from, y) => (from && y - from >= 1) ? y - from : 0;
+function annivHtml(date){
+  const y = date ? parseDate(date).getFullYear() : new Date().getFullYear();
+  const c = annivYear(SITE.cgnFrom, y), f = annivYear(SITE.fndFrom, y), a = [];
+  if (c) a.push(`<span>CGN <b>${c}주년</b></span>`);
+  if (f) a.push(`<span class="fnd">퐁당 <b>${f}주년</b></span>`);
   return a.length ? `<span class="anniv">${a.join('<i></i>')}</span>` : '';
 }
+const supUrl = () => safeUrl(SITE.sup) || DEFAULT_SUPPORT;
 const DEFAULT_SUPPORT = 'https://online.mrm.or.kr/DhDGO0b?roselect=regular';
 const LS = 'nalmada:';
 const $ = (s, r=document) => r.querySelector(s);
@@ -355,7 +374,7 @@ async function verifyCode(str){
 }
 
 // 하루치 링크에 담는 내용: 날짜, 후원 링크, 그날의 콘텐츠
-const dayPayload = (w, i) => ({ v:3, date: fmt(addDays(parseDate(w.start), i)), sup: w.sup, d: w.days[i] });
+const dayPayload = (w, i) => ({ v:3, date: fmt(addDays(parseDate(w.start), i)), sup: supUrl(), d: w.days[i] });
 
 /* ---------- 사용자 화면 (하루 단위) ---------- */
 function rangeText(w){
@@ -407,12 +426,12 @@ const FOOT = `<div class="v-foot"><img class="logo-f" src="logo-cgn-gray.png" al
 function renderDay(root, p){
   const d = normDay(p.d);
   root.innerHTML = `<div class="v">
-    <div class="v-top">${BRAND}${annivHtml()}</div>
+    <div class="v-top">${BRAND}${annivHtml(p.date)}</div>
     ${heroHtml(p.date)}
     <div class="v-body">
       <div class="v-sec">오늘의 콘텐츠 <b>${d.items.length}</b></div>
       ${d.items.map(itemCard).join('')}
-      ${card({k:'후원신청', h:'함께! 미디어선교', url:p.sup, cls:'support', go:'후원하기'})}
+      ${card({k:'후원신청', h:'함께! 미디어선교', url:SITE.sup ? supUrl() : (p.sup || DEFAULT_SUPPORT), cls:'support', go:'후원하기'})}
     </div>
     ${FOOT}
   </div>`;
@@ -467,7 +486,6 @@ async function publishWeek(){
   }
   if (!n) throw new Error('저장할 내용이 없습니다.');
   const now = Date.now();
-  up['nalmada/site'] = {cgn: String(SITE.cgn||'').trim(), fnd: String(SITE.fnd||'').trim()};
   up['nalmada/updatedAt'] = now;
   await db.ref().update(up);
   if (window.cgnUpdated) cgnUpdated(now);
@@ -518,13 +536,79 @@ function renderPreview(){
 }
 function setMsg(t, kind=''){ const m = $('#savemsg'); if (!m) return; m.textContent = t; m.className = 'note' + (kind ? ' msg-' + kind : ''); }
 function setDirty(v){ dirty = v; if (v) setMsg('저장하지 않은 변경이 있습니다. "사이트에 저장"을 눌러야 링크에 반영됩니다.', 'err'); }
-function adminBox(){
+// 마스터 설정: 마스터에게만, 평소에는 접혀서 맨 아래에 보인다(주년 기준·후원신청 링크·관리자 승인·접속 비번)
+function masterBox(){
   if (!isMaster) return '';
-  return `<div class="box"><div class="box-h"><h2>관리자 계정</h2><span>마스터에게만 보임</span></div>
-    <div id="adlist"><p class="note" style="margin-top:0">불러오는 중…</p></div>
-    <div class="gh-form"><div class="f"><label>구글 계정(이메일)</label><input class="inp" type="email" id="adnew" placeholder="name@gmail.com" autocomplete="off"></div><button class="btn" id="adadd" style="height:42px">추가</button></div>
-    <p class="note">등록한 구글 계정은 이 관리자 화면에서 로그인해 콘텐츠를 입력·저장할 수 있습니다. 마스터 계정은 항상 관리자입니다.</p>
-  </div>`;
+  const y = new Date().getFullYear();
+  return `<details class="box mbox"><summary><span>마스터 설정</span><small>주년 · 후원신청 · 관리자 승인 · 접속 비번</small><span class="chev">${ICON.chev}</span></summary>
+    <div class="msec"><h3>주년 표기</h3>
+      <div class="ann">
+        <div class="f"><label>CGN 시작 연도</label><input class="inp" id="ancgn" inputmode="numeric" value="${esc(SITE.cgnFrom)}"></div>
+        <div class="f"><label>퐁당 시작 연도</label><input class="inp" id="anfnd" inputmode="numeric" value="${esc(SITE.fndFrom)}"></div>
+      </div>
+      <p class="note" id="anprev">해마다 1월 1일에 자동으로 1씩 올라갑니다. 올해(${y}년) 표기: CGN ${annivYear(SITE.cgnFrom, y)}주년 · 퐁당 ${annivYear(SITE.fndFrom, y)}주년</p>
+    </div>
+    <div class="msec"><h3>후원신청 링크</h3>
+      <div class="f"><label>모든 날 맨 아래에 고정</label><input class="inp" id="sup" inputmode="url" value="${esc(SITE.sup || DEFAULT_SUPPORT)}"></div>
+      <div class="acts" style="margin-top:12px"><button class="btn pri" id="siteSave">주년·후원 저장</button></div>
+      <p class="note" id="sitemsg"></p>
+    </div>
+    <div class="msec"><h3>관리자 승인</h3>
+      <div id="adlist"><p class="note" style="margin-top:0">불러오는 중…</p></div>
+      <div class="gh-form"><div class="f"><label>구글 계정(이메일)</label><input class="inp" type="email" id="adnew" placeholder="name@gmail.com" autocomplete="off"></div><button class="btn" id="adadd" style="height:42px">추가</button></div>
+      <p class="note">등록한 계정은 주간 콘텐츠 입력·저장과 보낼 링크만 쓸 수 있습니다. 마스터 설정은 마스터에게만 보입니다.</p>
+    </div>
+    <div class="msec"><h3>관리자 접속 비번</h3>
+      <div class="pwrow"><input class="inp" id="pwcur" type="password" readonly value=""><button class="btn sm" id="pwshow">보기</button></div>
+      <div class="gh-form"><div class="f"><label>새 비번 (4자 이상)</label><input class="inp" id="pwnew" autocomplete="off"></div><button class="btn" id="pwset" style="height:42px">바꾸기</button></div>
+      <p class="note" id="pwmsg">관리자는 구글 로그인 뒤 이 비번을 한 번 더 넣어야 콘텐츠를 저장할 수 있습니다. 비번을 바꾸면 관리자는 다음 접속 때 새 비번을 넣어야 합니다. 마스터는 비번 없이 들어옵니다. <button class="lnk" id="pwoff">비번 없애기</button></p>
+    </div>
+  </details>`;
+}
+function bindMaster(){
+  if (!isMaster) return;
+  const num = v => +String(v).replace(/[^0-9]/g, '');
+  const prev = () => {
+    const y = new Date().getFullYear(), c = num($('#ancgn').value), f = num($('#anfnd').value);
+    $('#anprev').textContent = `해마다 1월 1일에 자동으로 1씩 올라갑니다. 올해(${y}년) 표기: CGN ${annivYear(c, y)}주년 · 퐁당 ${annivYear(f, y)}주년`;
+  };
+  $('#ancgn').oninput = prev; $('#anfnd').oninput = prev;
+  $('#sup').onchange = e => { e.target.value = cleanUrl(e.target.value); };
+  $('#siteSave').onclick = async () => {
+    const c = num($('#ancgn').value), f = num($('#anfnd').value), s = $('#sup').value.trim();
+    const m = $('#sitemsg');
+    if (c < 1900 || f < 1900) { m.className = 'note msg-err'; m.textContent = '시작 연도를 네 자리로 넣어 주세요.'; return; }
+    if (s && !safeUrl(s)) { m.className = 'note msg-err'; m.textContent = '후원신청 링크가 올바른 주소가 아닙니다.'; return; }
+    try {
+      const now = Date.now();
+      await db.ref().update({ 'nalmada/site': { cgnFrom: c, fndFrom: f, sup: s === DEFAULT_SUPPORT ? '' : s }, 'nalmada/updatedAt': now });
+      setSite({ cgnFrom: c, fndFrom: f, sup: s === DEFAULT_SUPPORT ? '' : s }); renderPreview();
+      if (window.cgnUpdated) cgnUpdated(now);
+      m.className = 'note msg-ok'; m.textContent = '저장했습니다. 모든 날 화면에 바로 반영됩니다.';
+    } catch(e){ m.className = 'note msg-err'; m.textContent = '저장하지 못했습니다: ' + e.message; }
+  };
+  // 접속 비번(Firebase nalmada/pass, 마스터만 읽고 씀)
+  const pref = db.ref('nalmada/pass');
+  pref.off();
+  pref.on('value', s => {
+    const v = s.val(), inp = $('#pwcur'); if (!inp) return;
+    inp.value = v || ''; inp.placeholder = v ? '' : '정하지 않음 (관리자는 비번 없이 저장)';
+    $('#pwoff').style.display = v ? '' : 'none';
+  });
+  $('#pwshow').onclick = () => { const i = $('#pwcur'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#pwshow').textContent = show ? '숨기기' : '보기'; };
+  const pmsg = (t, ok) => { const m = $('#pwmsg'); m.firstChild.textContent = t + ' '; m.className = 'note ' + (ok ? 'msg-ok' : 'msg-err'); };
+  $('#pwset').onclick = async () => {
+    const v = $('#pwnew').value.trim();
+    if (v.length < 4) return pmsg('비번은 4자 이상으로 넣어 주세요.');
+    if (!confirm('관리자 접속 비번을 바꿀까요? 관리자들은 다음 접속 때 새 비번을 넣어야 합니다.')) return;
+    try { await db.ref('nalmada').update({ pass: v, passOn: true }); $('#pwnew').value = ''; pmsg('비번을 바꿨습니다. 관리자에게 새 비번을 알려 주세요.', true); }
+    catch(e){ pmsg('바꾸지 못했습니다: ' + e.message); }
+  };
+  $('#pwoff').onclick = async () => {
+    if (!confirm('접속 비번을 없앨까요? 등록한 관리자는 구글 로그인만으로 저장할 수 있게 됩니다.')) return;
+    try { await db.ref('nalmada').update({ pass: null, passOn: null }); pmsg('비번을 없앴습니다.', true); }
+    catch(e){ pmsg('없애지 못했습니다: ' + e.message); }
+  };
 }
 function renderEditor(){
   $('#root').innerHTML = `
@@ -547,15 +631,6 @@ function renderEditor(){
         <div class="in">${itemsHtml(i)}</div>
       </details>`; }).join('')}
       </div>
-      <div class="box"><div class="box-h"><h2>주년 표기</h2><span>모든 날 화면 맨 위에 표시 · 비우면 숨김</span></div>
-        <div class="ann">
-          <div class="f"><label>CGN 주년</label><input class="inp" id="ancgn" inputmode="numeric" value="${esc(SITE.cgn)}" placeholder="예: 22"></div>
-          <div class="f"><label>퐁당 주년</label><input class="inp" id="anfnd" inputmode="numeric" value="${esc(SITE.fnd)}" placeholder="예: 6"></div>
-        </div>
-      </div>
-      <div class="box"><div class="box-h"><h2>후원신청</h2><span>모든 날 맨 아래에 고정</span></div>
-        <div class="f"><label>후원신청 링크</label><input class="inp ${week.sup && !safeUrl(week.sup)?'bad':''}" id="sup" value="${esc(week.sup)}"></div>
-      </div>
       <div class="box save"><div class="box-h"><h2>사이트에 저장</h2></div>
         <div class="acts"><button class="btn pri lg" id="pub">사이트에 저장</button></div>
         <p class="note" id="savemsg"></p>
@@ -565,7 +640,7 @@ function renderEditor(){
         <p class="note">저장하면 바로 링크에 반영되고 바로 재생됩니다. 날짜 썸네일이 붙는 날짜별 페이지는 앞으로 한 달치가 미리 만들어져 있어, 저장 전에도 바로 카톡에 올릴 수 있습니다(날짜 옆 "카톡 준비됨"). 퐁당 회차 썸네일은 저장 뒤 5~15분 안에 채워지고, 그 전에는 퐁당 기본 그림이 보입니다. 카카오톡은 한 메시지에 링크가 여러 개면 첫 링크에만 썸네일이 붙으므로, 일주일치는 날짜마다 따로 보내 주세요. "카톡 공유"를 누르면 카카오톡 공유 창이 열려 톡방을 검색해 바로 보낼 수 있습니다. 링크에는 날짜만 들어 있어서, 내용을 고쳐 다시 저장하면 이미 보낸 링크에도 고친 내용이 보입니다.</p>
         <div style="margin-top:14px"><button class="btn sm" id="clr">이번 주 비우기</button></div>
       </div>
-      ${adminBox()}
+      ${masterBox()}
     </div>
     <aside class="pv"><div class="lbl" id="pvlbl"></div><div class="phone"><div id="pv"></div></div></aside>
   </div>`;
@@ -634,9 +709,6 @@ function bindEditor(){
     if ((x.url || x.h || x.t) && !confirm(`${dayLabel(i)} 항목 ${j+1}을 삭제할까요?`)) return;
     week.days[i].items.splice(j, 1); sel = i; saveWeek(); setDirty(true); renderEditor();
   });
-  ['cgn','fnd'].forEach(k => { $('#an'+k).oninput = e => { SITE[k] = e.target.value.replace(/[^0-9]/g,''); if (e.target.value !== SITE[k]) e.target.value = SITE[k]; renderPreview(); setDirty(true); }; });
-  $('#sup').onchange = e => { const c = cleanUrl(e.target.value); if (c !== e.target.value) { e.target.value = c; e.target.oninput(e); } };
-  $('#sup').oninput = e => { week.sup = e.target.value.trim(); e.target.classList.toggle('bad', !!week.sup && !safeUrl(week.sup)); saveWeek(); renderPreview(); setDirty(true); };
   $('#pub').onclick = async () => {
     const bad = document.querySelectorAll('input.bad').length;
     if (bad && !confirm(`주소 형식이 맞지 않는 칸이 ${bad}개 있습니다. 그래도 저장할까요?`)) return;
@@ -669,6 +741,7 @@ function bindEditor(){
     const sup = week.sup; week = blankWeek(week.start); week.sup = sup; sel = 0; saveWeek(); setDirty(true); renderEditor();
   };
   bindAdmins();
+  bindMaster();
   checkReady();
 }
 
@@ -720,6 +793,35 @@ function renderLogin(note = '', signedIn = false){
   const g = $('#gin');
   if (g) g.onclick = async () => { if (signedIn) await firebase.auth().signOut(); signIn(); };
 }
+// 관리자 접속 비번: 마스터가 정해 두면, 관리자는 nalmada/unlock/<계정> 에 비번을 적어야 저장할 수 있다.
+// Firebase 규칙이 그 값이 마스터의 비번과 같을 때만 쓰기를 받아 주므로, 화면을 고쳐도 비번 없이는 저장되지 않는다.
+async function unlocked(){
+  let on = false;
+  try { on = !!(await db.ref('nalmada/passOn').once('value')).val(); } catch(e){}
+  if (!on) return true;
+  const ref = db.ref('nalmada/unlock/' + ekey(me.email));
+  try { const v = (await ref.once('value')).val(); if (v == null) return false; await ref.set(v); return true; }  // 예전에 넣은 비번이 아직 맞는지 확인
+  catch(e){ return false; }
+}
+function renderGate(note = ''){
+  $('#root').innerHTML = `<div class="login"><div class="login-card">
+    ${BRAND}
+    <h1>접속 비번</h1>
+    <p>${esc(me.email)} 계정으로 로그인했습니다. 마스터에게 받은 관리자 접속 비번을 넣어 주세요.</p>
+    <form id="gform"><input class="inp" id="gpw" type="password" autocomplete="current-password" placeholder="접속 비번"><button class="btn pri lg" type="submit">들어가기</button></form>
+    <p class="note msg-err" style="margin:12px 0 0;text-align:center">${note}</p>
+    <a class="back" href="#" id="gout">다른 계정으로 로그인</a>
+  </div></div>`;
+  $('#gpw').focus();
+  $('#gout').onclick = async e => { e.preventDefault(); await firebase.auth().signOut(); };
+  $('#gform').onsubmit = async e => {
+    e.preventDefault();
+    const v = $('#gpw').value.trim(); if (!v) return;
+    try { await db.ref('nalmada/unlock/' + ekey(me.email)).set(v); }
+    catch(err){ return renderGate('비번이 맞지 않습니다.'); }
+    await openWeek(store.get(LS+'last') || fmt(mondayOf(addDays(new Date(), 7))));
+  };
+}
 async function startAdmin(){
   if (!DB || !window.MASTER_EMAIL) return message('관리자 설정이 아직 되어 있지 않습니다.');
   message('불러오는 중…');
@@ -730,6 +832,7 @@ async function startAdmin(){
     let ok = isMaster;
     if (!ok && u.emailVerified) { try { ok = (await db.ref('nalmada/admins/' + ekey(u.email)).once('value')).exists(); } catch(e){ ok = false; } }
     if (!ok) return renderLogin(`<b>${esc(u.email)}</b> 계정은 아직 관리자로 등록되지 않았습니다.<br>마스터에게 등록을 요청해 주세요.`, true);
+    if (!isMaster && !(await unlocked())) return renderGate();
     db.ref('nalmada/updatedAt').once('value').then(s => { if (s.val() && window.cgnUpdated) cgnUpdated(s.val()); }).catch(() => {});
     const next = mondayOf(addDays(new Date(), 7));
     await openWeek(store.get(LS+'last') || fmt(next));
@@ -779,7 +882,7 @@ function kakaoShare(which){
   try {
     if (!window.Kakao || !Kakao.isInitialized()) return false;
     const date = fmt(addDays(parseDate(week.start), +which)), code = ymd(date);
-    const title = '날마다 · ' + dateText(date), link = LIVE + code + '/', img = LIVE + 'og/' + code + '.jpg';
+    const title = '날마다 · ' + dateText(date), link = LIVE + code + '/', img = LIVE + 'og/' + code + '.jpg?v=2';  // 썸네일을 다시 만들면 숫자를 올린다(sync-firebase.mjs 의 OG_VER 와 같게)
     if (KAKAO_TEMPLATE_ID) {
       Kakao.Share.sendCustom({ templateId: KAKAO_TEMPLATE_ID,
         templateArgs: { TITLE: title, IMG: img, PATH: link.replace('https://cgn210-alt.github.io/', '') } });

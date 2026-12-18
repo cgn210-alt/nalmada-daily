@@ -10,6 +10,7 @@ import path from 'node:path';
 const DB = 'https://cgn-hub-9ce32-default-rtdb.asia-southeast1.firebasedatabase.app';
 const BASE = 'https://cgn210-alt.github.io/nalmada-daily/';
 const OG_IMAGE = 'og-image-v5.png';
+const OG_VER = 2;  // 날짜 썸네일을 다시 만들면 올린다(카카오톡이 예전 그림을 기억하지 않게)
 const DAYS = ['월','화','수','목','금','토','주일'];
 
 const get = async p => {
@@ -30,7 +31,7 @@ function sharePage(p, code) {
   const title = `날마다 · ${m}월 ${d}일 ${n}${n === '주일' ? '' : '요일'}`;
   // 카톡은 처음 올린 때의 미리보기를 오래 기억하므로, 나중에 채우는 항목과 상관없이 늘 같은 설명을 쓴다
   const desc = '일일통독 · 생명의 삶 · 퐁당';
-  const img = fs.existsSync(`og/${code}.jpg`) ? `og/${code}.jpg` : OG_IMAGE;
+  const img = fs.existsSync(`og/${code}.jpg`) ? `og/${code}.jpg?v=${OG_VER}` : OG_IMAGE;
   const go = `${BASE}?d=${code}`;
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -82,5 +83,6 @@ for (let i = -1; i < 31; i++) {
 // 공개 화면이 '가장 가까운 다음 날짜'를 찾을 수 있도록 저장된 날짜 목록을 둔다
 write('data/days.json', JSON.stringify(fs.readdirSync('data').map(f => f.slice(0, -5)).filter(c => /^\d{8}$/.test(c)).sort()) + '\n');
 const site = await get('nalmada/site');
-if (site) write('site.json', JSON.stringify({ cgn: String(site.cgn || '').trim(), fnd: String(site.fnd || '').trim() }) + '\n');
+// 사이트 설정(마스터): 주년 시작 연도(해마다 1월 1일에 자동 계산)와 후원신청 링크
+if (site) write('site.json', JSON.stringify({ cgnFrom: +site.cgnFrom || 2005, fndFrom: +site.fndFrom || 2021, sup: String(site.sup || '').trim() }) + '\n');
 console.log('바꾼 파일', changed);
