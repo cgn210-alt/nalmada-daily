@@ -392,9 +392,17 @@ const ICON = {
 };
 const BRAND = `<div class="brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span class="dot"></span><img class="logo logo-fnd" src="logo-fondant.png" alt="퐁당(fondant)"></div>`;
 // 카카오톡 안의 창은 퐁당 로그인과 '보호된 미디어 ID' 허용을 기억하지 못해, 퐁당 링크는 휴대폰 기본 브라우저로 연다
+// (휴대폰에 퐁당 앱이 있으면 앱이 열린다). 앱은 켜져 있는 동안 새 링크를 무시하고 처음 연 영상을 계속 보여 주므로,
+// 안드로이드에서는 앱을 새로 시작시키며(launchFlags = NEW_TASK | CLEAR_TASK) 퐁당 앱 주소(fondant://)로 회차를 연다.
+// 휴대폰 웹 재생 화면(/play)은 소리와 조작 버튼이 나오지 않아 쓰지 않는다.
 const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent);
 function kakaoExternal(u){
   if (!IN_KAKAO) return null;
+  try {
+    const x = new URL(u), m = x.pathname.match(/^\/series\/([\w-]+)\/play\/?$/), ep = x.searchParams.get('ep');
+    if (/Android/i.test(navigator.userAgent) && x.hostname === 'www.fondant.kr' && m && /^[\w-]+$/.test(ep || ''))
+      return `intent:///series/${m[1]}?ep=${ep}&category=episode#Intent;scheme=fondant;package=com.cgntv.app;launchFlags=0x10008000;end`;
+  } catch(e){}
   try { if (/(^|\.)(fondant\.kr|fnd\.my)$/.test(new URL(u).hostname)) return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u); } catch(e){}
   return null;
 }
