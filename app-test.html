@@ -20,13 +20,17 @@ a{display:block;margin:8px 0;padding:14px 16px;border-radius:12px;background:#ff
   // 앱을 새로 시작: FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK
   var END = ';package=com.cgntv.app;launchFlags=0x10008000;end';
   var path = function (v) { return '/series/' + v[1] + '?ep=' + v[2] + '&category=episode'; };
+  var ext = function (u) { return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u); };
   var M = A ? [['방법 1', function (v) { return 'intent://www.fondant.kr' + path(v) + '#Intent;scheme=https' + END; }],
                ['방법 2', function (v) { return 'intent://' + path(v) + '#Intent;scheme=fondant' + END; }]]
-            : [['방법 1', function (v) { return 'fondant://' + path(v); }]];
+            // 아이폰: 1 = 지금 날마다가 쓰는 방식, 2 = 퐁당 앱 주소, 3 = 퐁당 공유 링크 형식
+            : [['방법 1', function (v) { return ext('https://www.fondant.kr/series/' + v[1] + '/play?ep=' + v[2]); }],
+               ['방법 2', function (v) { return 'fondant://' + path(v); }],
+               ['방법 3', function (v) { return ext('https://www.fondant.kr' + path(v)); }]];
   document.getElementById('ua').textContent = '이 휴대폰: ' + (A ? '안드로이드' : I ? '아이폰' : '휴대폰이 아님(휴대폰 카카오톡에서 열어 주세요)');
   if (!A && !I) return;
   document.getElementById('list').innerHTML = M.map(function (m) {
-    return '<h2>' + m[0] + '</h2><p>① 을 누른 뒤 앱을 끄지 말고 돌아와 ② 를 누릅니다.</p>' + V.map(function (v, i) {
+    return '<h2>' + m[0] + '</h2><p>① 을 누른 뒤 앱을 끄지 말고 돌아와 ② 를 누릅니다. ② 에서 일일통독이 나오면 성공입니다.</p>' + V.map(function (v, i) {
       return '<a href="' + m[1](v).replace(/&/g, '&amp;') + '">' + '①②'[i] + ' ' + v[0] + '</a>'; }).join('');
   }).join('');
 })();
