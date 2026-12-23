@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>날마다 · 퐁당 앱 열기 시험</title>
+<style>
+body{margin:0;padding:24px 20px 40px;font:16px/1.6 -apple-system,"Noto Sans KR",sans-serif;color:#222;background:#f6f4f0;word-break:keep-all}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}p{margin:0 0 8px;color:#666;font-size:14px}
+a{display:block;margin:8px 0;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid #ddd;color:#c2500a;font-weight:700;text-decoration:none}
+</style></head><body>
+<!-- 임시 시험 페이지: 켜져 있는 퐁당 앱이 새 링크를 무시하는 문제를 피하는 방법 찾기. 끝나면 지운다. -->
+<h1>퐁당 앱 열기 시험</h1>
+<p id="ua"></p>
+<div id="list"></div>
+<script>
+(function () {
+  var V = [['RE바이블 52편', '00090229-0002-493e-57f1-be623b00007c', '00090429-bf9d-8c48-2365-65d6e30001fe'],
+           ['일일통독 357일차', '00090229-17ac-03d4-c7df-7e33f7000136', '00090429-d85b-e06e-eb35-60db670001f2']];
+  var A = /Android/i.test(navigator.userAgent), I = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  // 앱을 새로 시작: FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK
+  var END = ';package=com.cgntv.app;launchFlags=0x10008000;end';
+  var path = function (v) { return '/series/' + v[1] + '?ep=' + v[2] + '&category=episode'; };
+  var M = A ? [['방법 1', function (v) { return 'intent://www.fondant.kr' + path(v) + '#Intent;scheme=https' + END; }],
+               ['방법 2', function (v) { return 'intent://' + path(v) + '#Intent;scheme=fondant' + END; }]]
+            : [['방법 1', function (v) { return 'fondant://' + path(v); }]];
+  document.getElementById('ua').textContent = '이 휴대폰: ' + (A ? '안드로이드' : I ? '아이폰' : '휴대폰이 아님(휴대폰 카카오톡에서 열어 주세요)');
+  if (!A && !I) return;
+  document.getElementById('list').innerHTML = M.map(function (m) {
+    return '<h2>' + m[0] + '</h2><p>① 을 누른 뒤 앱을 끄지 말고 돌아와 ② 를 누릅니다.</p>' + V.map(function (v, i) {
+      return '<a href="' + m[1](v).replace(/&/g, '&amp;') + '">' + '①②'[i] + ' ' + v[0] + '</a>'; }).join('');
+  }).join('');
+})();
+</script>
+</body></html>
