@@ -391,20 +391,10 @@ const ICON = {
   chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
 };
 const BRAND = `<div class="brand"><img class="logo" src="logo-cgn.png" alt="CGN"><span class="dot"></span><img class="logo logo-fnd" src="logo-fondant.png" alt="퐁당(fondant)"></div>`;
-// 카카오톡 안의 창은 퐁당 로그인과 '보호된 미디어 ID' 허용을 기억하지 못해, 퐁당 링크는 휴대폰 브라우저로 연다.
-// 퐁당 주소를 그냥 넘기면 휴대폰이 퐁당 앱을 여는데, 앱은 켜져 있는 동안 새 링크를 무시하고 처음 연 영상을 계속 보여 준다.
-// 그래서 재생 주소(/series/…/play?ep=…)는 앱을 거치지 않게 연다: 안드로이드는 크롬을 지정하고, 아이폰은 go.html 을 거친다.
+// 카카오톡 안의 창은 퐁당 로그인과 '보호된 미디어 ID' 허용을 기억하지 못해, 퐁당 링크는 휴대폰 기본 브라우저로 연다
 const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent);
 function kakaoExternal(u){
   if (!IN_KAKAO) return null;
-  try {
-    const x = new URL(u), m = x.pathname.match(/^\/series\/([\w-]+)\/play\/?$/), ep = x.searchParams.get('ep');
-    if (x.hostname === 'www.fondant.kr' && m && /^[\w-]+$/.test(ep || '')) {
-      if (/Android/i.test(navigator.userAgent))
-        return `intent://www.fondant.kr/series/${m[1]}/play?ep=${ep}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u)};end`;
-      return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(new URL('go.html', location.origin + location.pathname).href + `?s=${m[1]}&ep=${ep}`);
-    }
-  } catch(e){}
   try { if (/(^|\.)(fondant\.kr|fnd\.my)$/.test(new URL(u).hostname)) return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u); } catch(e){}
   return null;
 }
