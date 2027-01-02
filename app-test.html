@@ -21,16 +21,25 @@ a{display:block;margin:8px 0;padding:14px 16px;border-radius:12px;background:#ff
   var END = ';package=com.cgntv.app;launchFlags=0x10008000;end';
   var path = function (v) { return '/series/' + v[1] + '?ep=' + v[2] + '&category=episode'; };
   var ext = function (u) { return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u); };
-  var M = A ? [['방법 1', function (v) { return 'intent://www.fondant.kr' + path(v) + '#Intent;scheme=https' + END; }],
+  // 크롬은 링크의 CLEAR_TASK 를 지우므로(허용 목록에 없음) 크롬이 허용하는 플래그로만 비교한다
+  var K = /KAKAOTALK/i.test(navigator.userAgent);
+  if (A && !K) V = [['생명의 삶(1월 2일)', '00090200-0000-0000-0000-00000000071b', '00090429-dd7d-54ce-eb35-60db670004bc'],
+                    ['하늘빛향기 52편(1월 4일)', '00090228-fae0-66b3-8650-99b9c6000053', '00090429-b96c-780c-dcc2-bba3a9000145']];
+  var app = function (f) { return function (v) { return 'intent://' + path(v) + '#Intent;scheme=fondant;package=com.cgntv.app;launchFlags=' + f + ';end'; }; };
+  var M = A && !K ? [['방법 1', app('0x14000000')],   // NEW_TASK | CLEAR_TOP
+                     ['방법 2', app('0x18080000')],   // NEW_TASK | MULTIPLE_TASK | NEW_DOCUMENT
+                     // 3 = 앱을 거치지 않고 크롬에서 퐁당 회차 화면 열기
+                     ['방법 3', function (v) { return 'intent://www.fondant.kr' + path(v) + '#Intent;scheme=https;package=com.android.chrome;end'; }]]
+          : A ? [['방법 1', function (v) { return 'intent://www.fondant.kr' + path(v) + '#Intent;scheme=https' + END; }],
                ['방법 2', function (v) { return 'intent://' + path(v) + '#Intent;scheme=fondant' + END; }]]
             // 아이폰: 1 = 지금 날마다가 쓰는 방식, 2 = 퐁당 앱 주소, 3 = 퐁당 공유 링크 형식
             : [['방법 1', function (v) { return ext('https://www.fondant.kr/series/' + v[1] + '/play?ep=' + v[2]); }],
                ['방법 2', function (v) { return 'fondant://' + path(v); }],
                ['방법 3', function (v) { return ext('https://www.fondant.kr' + path(v)); }]];
-  document.getElementById('ua').textContent = '이 휴대폰: ' + (A ? '안드로이드' : I ? '아이폰' : '휴대폰이 아님(휴대폰 카카오톡에서 열어 주세요)');
+  document.getElementById('ua').textContent = '이 휴대폰: ' + (A ? '안드로이드' + (K ? ' 카카오톡' : ' 브라우저') : I ? '아이폰' : '휴대폰이 아님(휴대폰 카카오톡에서 열어 주세요)');
   if (!A && !I) return;
   document.getElementById('list').innerHTML = M.map(function (m) {
-    return '<h2>' + m[0] + '</h2><p>① 을 누른 뒤 앱을 끄지 말고 돌아와 ② 를 누릅니다. ② 에서 일일통독이 나오면 성공입니다.</p>' + V.map(function (v, i) {
+    return '<h2>' + m[0] + '</h2><p>① 을 누른 뒤 앱을 끄지 말고 돌아와 ② 를 누릅니다. ② 에서 ' + V[1][0] + ' 영상이 나오면 성공입니다.</p>' + V.map(function (v, i) {
       return '<a href="' + m[1](v).replace(/&/g, '&amp;') + '">' + '①②'[i] + ' ' + v[0] + '</a>'; }).join('');
   }).join('');
 })();
